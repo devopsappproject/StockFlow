@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Utilisateur')}">
+    <title>Utilisateur - StockFlow</title>
+</head>
+
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('utilisateurs')}"></aside>
+
+    <main class="app-main">
+        <div class="page" style="max-width:720px">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> /
+                        <a th:href="@{/utilisateurs}">Utilisateurs</a>
+                    </div>
+                    <h1 class="page-title"
+                        th:text="${form.estCreation()} ? 'Nouvel utilisateur' : 'Modifier le compte'">
+                        Nouvel utilisateur</h1>
+                    <p class="page-subtitle" th:if="${form.estCreation()}">
+                        Le compte est cree avec un mot de passe provisoire : son porteur devra
+                        le changer a sa premiere connexion.
+                    </p>
+                    <p class="page-subtitle" th:unless="${form.estCreation()}">
+                        Le mot de passe ne se modifie pas ici : utilisez l'action
+                        &laquo;&nbsp;Reinitialiser&nbsp;&raquo; dans la liste.
+                    </p>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="card card-pad">
+                <form th:action="${form.estCreation()}
+                                 ? @{/utilisateurs/nouveau}
+                                 : @{/utilisateurs/{id}/modifier(id=${form.id})}"
+                      th:object="${form}" method="post" novalidate>
+
+                    <div class="form-grid">
+
+                        <div class="field">
+                            <label class="label" for="nom">Nom complet<span class="req">*</span></label>
+                            <input class="input" type="text" id="nom" th:field="*{nom}"
+                                   th:classappend="${#fields.hasErrors('nom')} ? 'is-invalid'"
+                                   placeholder="Ex. Salma Bennani" required autofocus>
+                            <p class="error-text" th:if="${#fields.hasErrors('nom')}"
+                               th:errors="*{nom}"></p>
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="email">Email<span class="req">*</span></label>
+                            <input class="input" type="email" id="email" th:field="*{email}"
+                                   th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'"
+                                   placeholder="salma.bennani@entreprise.ma" required>
+                            <p class="error-text" th:if="${#fields.hasErrors('email')}"
+                               th:errors="*{email}"></p>
+                            <p class="help">Sert d'identifiant de connexion. Il doit etre unique.</p>
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="role">Role<span class="req">*</span></label>
+                            <select class="select" id="role" th:field="*{role}">
+                                <option th:each="r : ${roles}"
+                                        th:value="${r}"
+                                        th:text="${r.libelle}">Gestionnaire</option>
+                            </select>
+                            <p class="help">
+                                Seul un administrateur peut gerer les comptes utilisateurs.
+                            </p>
+                        </div>
+
+                        <div class="field" th:if="${form.estCreation()}">
+                            <label class="label" for="motDePasse">
+                                Mot de passe provisoire<span class="req">*</span>
+                            </label>
+                            <input class="input" type="text" id="motDePasse" th:field="*{motDePasse}"
+                                   placeholder="Ex. Provisoire2026" required>
+                            <p class="help" th:text="${politique}"></p>
+                        </div>
+
+                        <div class="field span-2">
+                            <label class="check">
+                                <input type="checkbox" th:field="*{actif}">
+                                <span>
+                                    <span class="check-title">Compte actif</span><br>
+                                    <span class="check-help">
+                                        Un compte desactive est conserve dans l'historique
+                                        mais ne peut plus se connecter.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <a class="btn btn-subtle" th:href="@{/utilisateurs}">Annuler</a>
+                        <button class="btn btn-primary" type="submit"
+                                th:text="${form.estCreation()} ? 'Creer le compte' : 'Enregistrer'">
+                            Creer le compte
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Tableau de bord')}">
+    <title>Tableau de bord - StockFlow</title>
+</head>
+
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('dashboard')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">Projets / StockFlow</div>
+                    <h1 class="page-title">Tableau de bord</h1>
+                    <p class="page-subtitle">
+                        Bonjour <span th:text="${utilisateurConnecte.nom}">Administrateur</span>,
+                        voici une vue d'ensemble de votre espace StockFlow.
+                    </p>
+                </div>
+                <a class="btn btn-primary" th:href="@{/utilisateurs/nouveau}"
+                   sec:authorize="hasRole('ADMINISTRATEUR')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2.5" stroke-linecap="round">
+                        <path d="M12 5v14"></path><path d="M5 12h14"></path>
+                    </svg>
+                    Nouvel utilisateur
+                </a>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <!-- ---------- Indicateurs ---------- -->
+            <div class="stat-grid">
+
+                <div class="stat">
+                    <div class="stat-label">
+                        <span class="stat-icon icon-blue">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="9" cy="7" r="4"></circle>
+                            </svg>
+                        </span>
+                        Comptes
+                    </div>
+                    <div class="stat-value" th:text="${nombreUtilisateurs}">1</div>
+                    <div class="stat-help">Comptes enregistres dans le systeme</div>
+                </div>
+
+                <div class="stat">
+                    <div class="stat-label">
+                        <span class="stat-icon icon-green">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m5 12.5 4.5 4.5L19 7"></path>
+                            </svg>
+                        </span>
+                        Comptes actifs
+                    </div>
+                    <div class="stat-value" th:text="${nombreActifs}">1</div>
+                    <div class="stat-help">Autorises a se connecter</div>
+                </div>
+
+                <div class="stat">
+                    <div class="stat-label">
+                        <span class="stat-icon icon-purple">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3 4 6.5V12c0 4.5 3.3 7.9 8 9 4.7-1.1 8-4.5 8-9V6.5L12 3Z"></path>
+                            </svg>
+                        </span>
+                        Administrateurs
+                    </div>
+                    <div class="stat-value" th:text="${nombreAdministrateurs}">1</div>
+                    <div class="stat-help">Acces a la gestion des comptes</div>
+                </div>
+
+                <div class="stat">
+                    <div class="stat-label">
+                        <span class="stat-icon icon-amber">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20 7 12 3 4 7v10l8 4 8-4V7Z"></path>
+                                <path d="m4 7 8 4 8-4"></path>
+                            </svg>
+                        </span>
+                        Gestionnaires
+                    </div>
+                    <div class="stat-value" th:text="${nombreGestionnaires}">0</div>
+                    <div class="stat-help">Operations courantes de stock</div>
+                </div>
+            </div>
+
+            <!-- ---------- Derniers comptes ---------- -->
+            <div class="section-title" sec:authorize="hasRole('ADMINISTRATEUR')">Comptes recents</div>
+
+            <div class="table-wrap" sec:authorize="hasRole('ADMINISTRATEUR')">
+                <table class="data">
+                    <thead>
+                    <tr>
+                        <th>Utilisateur</th>
+                        <th>Role</th>
+                        <th>Statut</th>
+                        <th>Derniere connexion</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="u : ${derniersComptes}">
+                        <td>
+                            <span class="cell-user">
+                                <span class="avatar" th:text="${u.initiales}">AD</span>
+                                <span>
+                                    <span class="cell-user-name" th:text="${u.nom}">Administrateur</span><br>
+                                    <span class="cell-user-mail" th:text="${u.email}">admin</span>
+                                </span>
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${u.estAdministrateur()} ? 'badge-purple' : 'badge-blue'"
+                                  th:text="${u.role.libelle}">Administrateur</span>
+                        </td>
+                        <td>
+                            <span class="badge badge-green" th:if="${u.actif}">
+                                <span class="dot"></span>Actif
+                            </span>
+                            <span class="badge badge-red" th:unless="${u.actif}">
+                                <span class="dot"></span>Desactive
+                            </span>
+                        </td>
+                        <td class="muted small"
+                            th:text="${u.derniereConnexion != null}
+                                     ? ${#temporals.format(u.derniereConnexion, 'dd/MM/yyyy HH:mm')}
+                                     : 'Jamais'">Jamais</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Connexion')}">
+    <title>Connexion - StockFlow</title>
+</head>
+
+<body class="auth-body">
+
+<main class="auth-card">
+
+    <div class="auth-brand">
+        <span class="brand-mark">S</span>
+        <h1 class="auth-title">Se connecter a StockFlow</h1>
+        <p class="auth-sub">Gestion des stocks, des fournisseurs et des commandes</p>
+    </div>
+
+    <!-- Messages : erreur de connexion, deconnexion, session expiree -->
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <form th:action="@{/login}" method="post" novalidate>
+
+        <div class="field">
+            <label class="label" for="username">Email<span class="req">*</span></label>
+            <input class="input" type="text" id="username" name="username"
+                   th:value="${email}" autocomplete="username"
+                   placeholder="vous@entreprise.ma" required autofocus>
+        </div>
+
+        <div class="field">
+            <label class="label" for="password">Mot de passe<span class="req">*</span></label>
+            <input class="input" type="password" id="password" name="password"
+                   autocomplete="current-password" placeholder="Votre mot de passe" required>
+        </div>
+
+        <button class="btn btn-primary btn-lg btn-block" type="submit">Se connecter</button>
+    </form>
+
+    <p class="auth-hint">
+        Mot de passe oublie ? Contactez un administrateur : il peut definir un mot de
+        passe provisoire que vous changerez a votre prochaine connexion.
+    </p>
+
+    <p class="auth-foot">
+        Apres 5 tentatives echouees, le compte est verrouille pendant 15 minutes.
+    </p>
+</main>
+
+</body>
+</html>

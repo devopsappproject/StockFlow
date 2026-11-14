@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Changer le mot de passe')}">
+    <title>Changer le mot de passe - StockFlow</title>
+</head>
+
+<body class="auth-body">
+
+<main class="auth-card">
+
+    <div class="auth-brand">
+        <span class="brand-mark">S</span>
+        <h1 class="auth-title" th:text="${changementImpose}
+                ? 'Definissez votre mot de passe'
+                : 'Changer mon mot de passe'">Definissez votre mot de passe</h1>
+        <p class="auth-sub" th:if="${changementImpose}">
+            Ce compte utilise encore un mot de passe provisoire.
+            Vous devez le remplacer avant d'acceder a l'application.
+        </p>
+    </div>
+
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <div class="alert alert-warning" th:if="${changementImpose}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3 2.5 19.5h19L12 3Z"></path>
+            <path d="M12 10v4"></path><path d="M12 17h.01"></path>
+        </svg>
+        <span>Changement obligatoire : aucune autre page n'est accessible tant que
+              ce mot de passe provisoire n'a pas ete remplace.</span>
+    </div>
+
+    <form th:action="@{/changer-mot-de-passe}" th:object="${form}" method="post" novalidate>
+
+        <div class="field">
+            <label class="label" for="actuel">Mot de passe actuel<span class="req">*</span></label>
+            <input class="input" type="password" id="actuel"
+                   th:field="*{motDePasseActuel}"
+                   th:classappend="${#fields.hasErrors('motDePasseActuel')} ? 'is-invalid'"
+                   autocomplete="current-password" required autofocus>
+            <p class="error-text" th:if="${#fields.hasErrors('motDePasseActuel')}"
+               th:errors="*{motDePasseActuel}"></p>
+        </div>
+
+        <div class="field">
+            <label class="label" for="nouveau">Nouveau mot de passe<span class="req">*</span></label>
+            <input class="input" type="password" id="nouveau"
+                   th:field="*{nouveauMotDePasse}"
+                   th:classappend="${#fields.hasErrors('nouveauMotDePasse')} ? 'is-invalid'"
+                   autocomplete="new-password" required>
+            <p class="error-text" th:if="${#fields.hasErrors('nouveauMotDePasse')}"
+               th:errors="*{nouveauMotDePasse}"></p>
+
+            <!-- Controle visuel de la politique ; la verification qui fait foi est cote serveur -->
+            <div class="policy" id="policy">
+                <span class="policy-item" data-regle="longueur">
+                    <span class="tick">&check;</span> Au moins 8 caracteres
+                </span>
+                <span class="policy-item" data-regle="majuscule">
+                    <span class="tick">&check;</span> Une lettre majuscule
+                </span>
+                <span class="policy-item" data-regle="minuscule">
+                    <span class="tick">&check;</span> Une lettre minuscule
+                </span>
+                <span class="policy-item" data-regle="chiffre">
+                    <span class="tick">&check;</span> Un chiffre
+                </span>
+            </div>
+        </div>
+
+        <div class="field">
+            <label class="label" for="confirmation">Confirmer le nouveau mot de passe<span class="req">*</span></label>
+            <input class="input" type="password" id="confirmation"
+                   th:field="*{confirmation}"
+                   th:classappend="${#fields.hasErrors('confirmation')} ? 'is-invalid'"
+                   autocomplete="new-password" required>
+            <p class="error-text" th:if="${#fields.hasErrors('confirmation')}"
+               th:errors="*{confirmation}"></p>
+        </div>
+
+        <button class="btn btn-primary btn-lg btn-block" type="submit">
+            Enregistrer le nouveau mot de passe
+        </button>
+    </form>
+
+    <form th:action="@{/logout}" method="post" th:if="${changementImpose}">
+        <button type="submit" class="btn btn-subtle btn-block" style="margin-top:8px">
+            Se deconnecter
+        </button>
+    </form>
+
+    <p class="auth-foot" th:unless="${changementImpose}">
+        <a th:href="@{/}">Retour au tableau de bord</a>
+    </p>
+</main>
+
+<script>
+    (function () {
+        var champ = document.getElementById('nouveau');
+        var bloc  = document.getElementById('policy');
+        if (!champ || !bloc) { return; }
+
+        var regles = {
+            longueur:  function (v) { return v.length >= 8; },
+            majuscule: function (v) { return /[A-Z]/.test(v); },
+            minuscule: function (v) { return /[a-z]/.test(v); },
+            chiffre:   function (v) { return /[0-9]/.test(v); }
+        };
+
+        champ.addEventListener('input', function () {
+            var v = champ.value;
+            bloc.querySelectorAll('.policy-item').forEach(function (item) {
+                var ok = regles[item.dataset.regle](v);
+                item.classList.toggle('ok', ok);
+            });
+        });
+    })();
+</script>
+
+</body>
+</html>
