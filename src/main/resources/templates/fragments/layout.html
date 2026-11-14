@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(titre)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${titre} + ' - StockFlow'">StockFlow</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="icon"
+          href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c66e4'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='17' font-weight='bold' fill='white' text-anchor='middle'%3ES%3C/text%3E%3C/svg%3E">
+</head>
+
+<body>
+
+<!-- ============================================================
+     EN-TETE : marque, recherche globale, menu utilisateur
+     ============================================================ -->
+<header th:fragment="header" class="app-header">
+
+    <a class="brand" th:href="@{/}">
+        <span class="brand-mark">S</span>
+        <span class="brand-name">StockFlow</span>
+    </a>
+
+    <!-- Recherche globale. Aujourd'hui elle porte sur les comptes utilisateurs,
+         seule donnee existante : elle n'est donc proposee qu'aux administrateurs,
+         les seuls a pouvoir ouvrir /utilisateurs. -->
+    <form class="header-search" th:action="@{/utilisateurs}" method="get"
+          sec:authorize="hasRole('ADMINISTRATEUR')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input type="search" name="recherche" th:value="${recherche}"
+               placeholder="Rechercher un utilisateur" aria-label="Rechercher un utilisateur">
+    </form>
+
+    <div class="header-right">
+
+        <!-- Menu du compte : contient la deconnexion, visible sur toutes les pages -->
+        <div class="user-menu" id="userMenu" th:if="${utilisateurConnecte != null}">
+
+            <button type="button" class="avatar" id="userMenuBtn"
+                    aria-haspopup="true" aria-expanded="false"
+                    th:title="${utilisateurConnecte.nom}"
+                    th:text="${utilisateurConnecte.initiales}">AD</button>
+
+            <div class="menu-panel" role="menu">
+                <div class="menu-head">
+                    <span class="avatar avatar-lg" th:text="${utilisateurConnecte.initiales}">AD</span>
+                    <span class="menu-head-text">
+                        <span class="menu-head-name" th:text="${utilisateurConnecte.nom}">Administrateur</span>
+                        <span class="menu-head-mail" th:text="${utilisateurConnecte.email}">admin</span>
+                    </span>
+                </div>
+
+                <span class="menu-item" style="cursor:default">
+                    <span class="badge"
+                          th:classappend="${utilisateurConnecte.estAdministrateur()} ? 'badge-purple' : 'badge-blue'"
+                          th:text="${utilisateurConnecte.role.libelle}">Administrateur</span>
+                </span>
+
+                <a class="menu-item" th:href="@{/changer-mot-de-passe}">Changer mon mot de passe</a>
+
+                <form th:action="@{/logout}" method="post">
+                    <button type="submit" class="menu-item danger">Se deconnecter</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</header>
+
+
+<!-- ============================================================
+     BARRE LATERALE : navigation du produit
+     ============================================================ -->
+<aside th:fragment="sidebar(pageActive)" class="app-sidebar">
+
+    <div class="sidebar-project">
+        <span class="project-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8 12 3 3 8l9 5 9-5Z"></path>
+                <path d="m3 12 9 5 9-5"></path>
+                <path d="m3 16 9 5 9-5"></path>
+            </svg>
+        </span>
+        <span>
+            <span class="project-name">StockFlow</span>
+            <span class="project-meta">Gestion des stocks</span>
+        </span>
+    </div>
+
+    <div class="nav-section-title">Pilotage</div>
+    <ul class="nav-list">
+        <li>
+            <a class="nav-link" th:href="@{/}"
+               th:classappend="${pageActive == 'dashboard'} ? 'active'">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                    <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                    <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                    <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+                </svg>
+                Tableau de bord
+            </a>
+        </li>
+    </ul>
+
+    <!-- L'entree n'apparait que pour les administrateurs.
+         Le controle reste fait cote serveur, l'affichage n'est qu'un confort. -->
+    <div class="nav-section-title" sec:authorize="hasRole('ADMINISTRATEUR')">Administration</div>
+    <ul class="nav-list" sec:authorize="hasRole('ADMINISTRATEUR')">
+        <li>
+            <a class="nav-link" th:href="@{/utilisateurs}"
+               th:classappend="${pageActive == 'utilisateurs'} ? 'active'">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                Utilisateurs
+            </a>
+        </li>
+    </ul>
+
+</aside>
+
+
+<!-- ============================================================
+     MESSAGES (succes / erreur / info)
+     ============================================================ -->
+<div th:fragment="messages">
+    <div class="alert alert-success" th:if="${messageSucces}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="m8.5 12.5 2.5 2.5 4.5-5"></path>
+        </svg>
+        <span th:text="${messageSucces}"></span>
+    </div>
+
+    <div class="alert alert-error" th:if="${messageErreur}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 8v5"></path><path d="M12 16.5h.01"></path>
+        </svg>
+        <span th:text="${messageErreur}"></span>
+    </div>
+
+    <div class="alert alert-info" th:if="${messageInfo}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 11v5"></path><path d="M12 7.5h.01"></path>
+        </svg>
+        <span th:text="${messageInfo}"></span>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     SCRIPT : ouverture / fermeture du menu utilisateur
+     ============================================================ -->
+<th:block th:fragment="scripts">
+    <script>
+        (function () {
+            var menu = document.getElementById('userMenu');
+            var btn  = document.getElementById('userMenuBtn');
+            if (!menu || !btn) { return; }
+
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var ouvert = menu.classList.toggle('open');
+                btn.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!menu.contains(e.target)) {
+                    menu.classList.remove('open');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    menu.classList.remove('open');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+        })();
+    </script>
+</th:block>
+
+</body>
+</html>

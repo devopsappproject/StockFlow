@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Utilisateurs')}">
+    <title>Utilisateurs - StockFlow</title>
+</head>
+
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('utilisateurs')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> / Administration
+                    </div>
+                    <h1 class="page-title">Utilisateurs</h1>
+                    <p class="page-subtitle">
+                        Creez les comptes, attribuez les roles et controlez les acces.
+                    </p>
+                </div>
+                <a class="btn btn-primary" th:href="@{/utilisateurs/nouveau}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2.5" stroke-linecap="round">
+                        <path d="M12 5v14"></path><path d="M5 12h14"></path>
+                    </svg>
+                    Nouvel utilisateur
+                </a>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <!-- ---------- Recherche ---------- -->
+            <form class="toolbar" th:action="@{/utilisateurs}" method="get">
+                <div class="search">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-3.5-3.5"></path>
+                    </svg>
+                    <input type="search" name="recherche" th:value="${recherche}"
+                           placeholder="Rechercher par nom ou email" aria-label="Rechercher un utilisateur">
+                </div>
+                <button class="btn btn-outline" type="submit">Rechercher</button>
+                <a class="btn btn-subtle" th:href="@{/utilisateurs}" th:if="${!#strings.isEmpty(recherche)}">
+                    Effacer
+                </a>
+                <span class="spacer"></span>
+                <span class="small muted">
+                    <span th:text="${#lists.size(utilisateurs)}">1</span> compte(s)
+                </span>
+            </form>
+
+            <!-- ---------- Tableau ---------- -->
+            <div class="table-wrap">
+                <table class="data">
+                    <thead>
+                    <tr>
+                        <th>Utilisateur</th>
+                        <th>Role</th>
+                        <th>Statut</th>
+                        <th>Derniere connexion</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+
+                    <tr th:each="u : ${utilisateurs}">
+
+                        <td>
+                            <span class="cell-user">
+                                <span class="avatar" th:text="${u.initiales}">AD</span>
+                                <span>
+                                    <span class="cell-user-name" th:text="${u.nom}">Administrateur</span><br>
+                                    <span class="cell-user-mail" th:text="${u.email}">admin</span>
+                                </span>
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${u.estAdministrateur()} ? 'badge-purple' : 'badge-blue'"
+                                  th:text="${u.role.libelle}">Administrateur</span>
+                        </td>
+
+                        <td>
+                            <span class="badge badge-red" th:if="${!u.actif}">
+                                <span class="dot"></span>Desactive
+                            </span>
+                            <span class="badge badge-amber" th:if="${u.actif and u.estVerrouille()}">
+                                <span class="dot"></span>Verrouille
+                            </span>
+                            <span class="badge badge-green"
+                                  th:if="${u.actif and !u.estVerrouille()}">
+                                <span class="dot"></span>Actif
+                            </span>
+                            <br th:if="${u.doitChangerMotDePasse}">
+                            <span class="badge badge-neutral" th:if="${u.doitChangerMotDePasse}"
+                                  style="margin-top:4px">Mot de passe provisoire</span>
+                        </td>
+
+                        <td class="muted small"
+                            th:text="${u.derniereConnexion != null}
+                                     ? ${#temporals.format(u.derniereConnexion, 'dd/MM/yyyy HH:mm')}
+                                     : 'Jamais'">Jamais</td>
+
+                        <td class="actions">
+
+                            <a class="btn btn-sm btn-outline"
+                               th:href="@{/utilisateurs/{id}/modifier(id=${u.id})}">Modifier</a>
+
+                            <!-- Deverrouillage apres 5 echecs -->
+                            <form class="inline-form" method="post"
+                                  th:action="@{/utilisateurs/{id}/deverrouiller(id=${u.id})}"
+                                  th:if="${u.estVerrouille()}">
+                                <button class="btn btn-sm btn-outline" type="submit">Deverrouiller</button>
+                            </form>
+
+                            <!-- Mot de passe provisoire -->
+                            <button class="btn btn-sm btn-outline" type="button"
+                                    th:attr="data-cible='reset-' + ${u.id}"
+                                    onclick="basculer(this)">Reinitialiser</button>
+
+                            <!-- Activation / desactivation -->
+                            <form class="inline-form" method="post"
+                                  th:action="@{/utilisateurs/{id}/activation(id=${u.id})}">
+                                <button class="btn btn-sm"
+                                        th:classappend="${u.actif} ? 'btn-danger' : 'btn-outline'"
+                                        type="submit"
+                                        th:text="${u.actif} ? 'Desactiver' : 'Activer'">Desactiver</button>
+                            </form>
+                        </td>
+                    </tr>
+
+                    <!-- Ligne depliable : saisie du mot de passe provisoire -->
+                    <tr th:each="u : ${utilisateurs}" th:id="'reset-' + ${u.id}" style="display:none">
+                        <td colspan="5" style="background:var(--surface-sunken)">
+                            <form method="post"
+                                  th:action="@{/utilisateurs/{id}/reinitialiser(id=${u.id})}"
+                                  class="flex items-center gap-8">
+                                <span class="small muted nowrap">
+                                    Mot de passe provisoire pour
+                                    <strong th:text="${u.nom}">...</strong> :
+                                </span>
+                                <input class="input" type="text" name="motDePasseProvisoire"
+                                       style="max-width:260px" required
+                                       placeholder="Ex. Provisoire2026">
+                                <button class="btn btn-sm btn-primary" type="submit">Appliquer</button>
+                                <span class="small muted" th:text="${politique}"></span>
+                            </form>
+                        </td>
+                    </tr>
+
+                    <tr th:if="${#lists.isEmpty(utilisateurs)}">
+                        <td colspan="5">
+                            <div class="empty">
+                                <div class="empty-icon">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                        <circle cx="11" cy="11" r="7"></circle>
+                                        <path d="m20 20-3.5-3.5"></path>
+                                    </svg>
+                                </div>
+                                <div class="empty-title">Aucun compte trouve</div>
+                                <div class="small">Modifiez votre recherche ou creez un nouvel utilisateur.</div>
+                            </div>
+                        </td>
+                    </tr>
+
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+
+<script>
+    function basculer(bouton) {
+        var ligne = document.getElementById(bouton.dataset.cible);
+        if (!ligne) { return; }
+        var visible = ligne.style.display !== 'none';
+        ligne.style.display = visible ? 'none' : 'table-row';
+        if (!visible) {
+            var champ = ligne.querySelector('input');
+            if (champ) { champ.focus(); }
+        }
+    }
+</script>
+
+</body>
+</html>

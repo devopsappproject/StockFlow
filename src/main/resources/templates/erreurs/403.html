@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Acces refuse')}">
+    <title>Acces refuse - StockFlow</title>
+</head>
+
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('')}"></aside>
+
+    <main class="app-main">
+        <div class="error-page">
+
+            <div class="error-code">403</div>
+            <h1 class="error-title">Acces refuse</h1>
+
+            <p class="error-lead">
+                Votre role
+                <strong th:if="${utilisateurConnecte != null}"
+                        th:text="${utilisateurConnecte.role.libelle}">Gestionnaire</strong>
+                ne permet pas d'acceder a cette page. La gestion des comptes utilisateurs
+                est reservee aux administrateurs.
+            </p>
+
+            <p class="small muted" style="margin-bottom:24px">
+                Si vous pensez qu'il s'agit d'une erreur, demandez a un administrateur
+                de verifier le role attribue a votre compte.
+            </p>
+
+            <a class="btn btn-primary" th:href="@{/}">Retour au tableau de bord</a>
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

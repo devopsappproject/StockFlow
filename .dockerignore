@@ -1,0 +1,12 @@
+target/
+.git/
+.gitignore
+.idea/
+.settings/
+.classpath
+.project
+assets/
+*.md
+!README.md
+.env
+kubernetes/

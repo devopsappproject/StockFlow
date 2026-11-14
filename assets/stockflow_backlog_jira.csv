@@ -1,0 +1,217 @@
+Summary,Issue Type,Priority,Labels,Story Points,Description
+"US-01 - Gérer les comptes utilisateurs et les rôles",Task,Highest,Authentification,5,"En tant qu'administrateur, je veux créer, modifier et désactiver des comptes utilisateurs avec un rôle (Administrateur ou Gestionnaire), afin de contrôler les accès à l'application.
+
+Critères d'acceptation :
+- Un administrateur peut créer un compte avec nom, email et rôle.
+- L'email est unique dans le système.
+- Un compte désactivé ne peut plus se connecter.
+- Seul un administrateur accède à cette fonctionnalité."
+"US-02 - S'authentifier avec email et mot de passe",Task,Highest,Authentification,5,"En tant qu'utilisateur, je veux me connecter avec mon email et mon mot de passe, afin d'accéder de manière sécurisée à StockFlow.
+
+Critères d'acceptation :
+- Les identifiants valides ouvrent une session.
+- Les identifiants invalides affichent un message d'erreur clair sans préciser lequel est faux.
+- Les mots de passe sont stockés sous forme hachée.
+- Après 5 échecs consécutifs, le compte est temporairement verrouillé."
+"US-03 - Se déconnecter et expirer la session",Task,High,Authentification,2,"En tant qu'utilisateur connecté, je veux me déconnecter et que ma session expire après une période d'inactivité, afin de protéger mes données.
+
+Critères d'acceptation :
+- Un bouton Déconnexion est visible sur toutes les pages.
+- La session expire après 30 minutes d'inactivité.
+- Après expiration, toute page protégée redirige vers la connexion."
+"US-04 - Réinitialiser son mot de passe",Task,Medium,Authentification,3,"En tant qu'utilisateur, je veux réinitialiser mon mot de passe en cas d'oubli, afin de retrouver l'accès à mon compte.
+
+Critères d'acceptation :
+- Un lien de réinitialisation est envoyé par email.
+- Le lien expire après 1 heure et n'est utilisable qu'une seule fois.
+- Le nouveau mot de passe respecte la politique de sécurité."
+"US-05 - Restreindre l'accès selon le rôle",Task,High,Authentification,3,"En tant qu'administrateur, je veux que les fonctionnalités soient accessibles selon le rôle de l'utilisateur, afin de garantir la sécurité des opérations.
+
+Critères d'acceptation :
+- Un gestionnaire ne peut pas gérer les utilisateurs.
+- Un accès non autorisé renvoie une erreur 403 et un message explicite.
+- Les droits sont vérifiés côté serveur."
+"US-06 - Ajouter un produit",Task,Highest,Produits,3,"En tant que gestionnaire de stock, je veux ajouter un produit avec sa référence, son nom, sa description, son prix, sa quantité initiale, son seuil d'alerte et son fournisseur, afin de constituer mon catalogue.
+
+Critères d'acceptation :
+- La référence est unique.
+- Le prix est strictement positif.
+- La quantité et le seuil sont des entiers supérieurs ou égaux à 0.
+- Un message de confirmation s'affiche après la création."
+"US-07 - Modifier un produit",Task,High,Produits,2,"En tant que gestionnaire de stock, je veux modifier les informations d'un produit, afin de maintenir un catalogue à jour.
+
+Critères d'acceptation :
+- Tous les champs sont modifiables sauf la référence.
+- Les mêmes règles de validation que pour la création s'appliquent.
+- La modification de la quantité en stock se fait uniquement via un mouvement de stock."
+"US-08 - Archiver un produit",Task,Medium,Produits,2,"En tant que gestionnaire de stock, je veux archiver un produit que je ne vends plus, afin de ne pas le supprimer de l'historique.
+
+Critères d'acceptation :
+- Un produit archivé n'apparaît plus dans les listes par défaut ni dans les nouvelles commandes.
+- Son historique de mouvements et de commandes reste consultable.
+- Un produit archivé peut être réactivé."
+"US-09 - Consulter et rechercher les produits",Task,High,Produits,3,"En tant que gestionnaire de stock, je veux consulter la liste des produits et les rechercher par nom, référence ou fournisseur, afin de trouver rapidement un article.
+
+Critères d'acceptation :
+- La liste affiche référence, nom, prix, stock actuel et seuil.
+- La liste est paginée et triable.
+- Les produits sous le seuil sont mis en évidence visuellement.
+- La recherche renvoie des résultats en moins de 2 secondes."
+"US-10 - Consulter la fiche détaillée d'un produit",Task,Medium,Produits,2,"En tant que gestionnaire de stock, je veux consulter la fiche détaillée d'un produit, afin de voir son stock, son fournisseur, ses derniers mouvements et ses alertes.
+
+Critères d'acceptation :
+- La fiche affiche toutes les informations du produit.
+- Les 10 derniers mouvements sont listés.
+- Un lien mène vers l'historique complet."
+"US-11 - Ajouter un fournisseur",Task,High,Fournisseurs,3,"En tant que gestionnaire de stock, je veux enregistrer un fournisseur avec son nom, son contact, son email, son téléphone et son adresse, afin de lui passer des commandes.
+
+Critères d'acceptation :
+- Le nom et l'email sont obligatoires.
+- Le format de l'email et du téléphone est validé.
+- Un message de confirmation s'affiche après la création."
+"US-12 - Modifier ou archiver un fournisseur",Task,Medium,Fournisseurs,2,"En tant que gestionnaire de stock, je veux modifier les coordonnées d'un fournisseur ou l'archiver, afin de garder des informations fiables.
+
+Critères d'acceptation :
+- Les coordonnées sont modifiables avec les mêmes validations qu'à la création.
+- Un fournisseur ayant des commandes en cours ne peut pas être archivé.
+- Les commandes passées restent consultables."
+"US-13 - Consulter la liste des fournisseurs et leurs produits",Task,Medium,Fournisseurs,2,"En tant que gestionnaire de stock, je veux consulter la liste des fournisseurs et les produits qui leur sont associés, afin de savoir à qui commander chaque article.
+
+Critères d'acceptation :
+- La liste est triable et filtrable par nom.
+- La fiche d'un fournisseur affiche ses produits et ses commandes."
+"US-14 - Enregistrer une entrée de stock",Task,Highest,Mouvements,3,"En tant que gestionnaire de stock, je veux enregistrer une entrée de stock sur un produit, afin de refléter un réapprovisionnement.
+
+Critères d'acceptation :
+- La quantité saisie est strictement positive.
+- La quantité en stock du produit augmente du montant saisi.
+- Le mouvement enregistre la date, l'utilisateur, le type et le motif."
+"US-15 - Enregistrer une sortie de stock",Task,Highest,Mouvements,5,"En tant que gestionnaire de stock, je veux enregistrer une sortie de stock (vente ou consommation), afin de suivre la consommation réelle.
+
+Critères d'acceptation :
+- La sortie est refusée si la quantité dépasse le stock disponible.
+- Le stock diminue de la quantité sortie.
+- Le mouvement enregistre la date, l'utilisateur, le type et le motif.
+- La vérification du seuil est déclenchée après l'enregistrement."
+"US-16 - Effectuer un ajustement d'inventaire",Task,Medium,Mouvements,3,"En tant que gestionnaire de stock, je veux corriger le stock après un inventaire physique, afin de faire correspondre le stock théorique au stock réel.
+
+Critères d'acceptation :
+- Le motif de l'ajustement est obligatoire.
+- L'ajustement est tracé comme un mouvement de type AJUSTEMENT.
+- Le stock ne peut pas devenir négatif."
+"US-17 - Consulter l'historique des mouvements",Task,High,Mouvements,3,"En tant que gestionnaire de stock, je veux consulter l'historique des mouvements avec des filtres par produit, type, période et utilisateur, afin de tracer les variations d'inventaire.
+
+Critères d'acceptation :
+- Les mouvements sont triés par date décroissante.
+- Les filtres sont combinables.
+- Un mouvement enregistré ne peut ni être modifié ni supprimé."
+"US-18 - Créer une commande fournisseur",Task,Highest,Commandes,5,"En tant que gestionnaire de stock, je veux créer une commande auprès d'un fournisseur avec plusieurs lignes de produits, afin de me réapprovisionner.
+
+Critères d'acceptation :
+- Une commande est liée à un seul fournisseur.
+- Elle contient au moins une ligne (produit, quantité, prix unitaire).
+- Seuls les produits du fournisseur choisi sont proposables.
+- Le montant total est calculé automatiquement.
+- La commande est créée au statut EN_ATTENTE."
+"US-19 - Modifier une commande en attente",Task,Medium,Commandes,3,"En tant que gestionnaire de stock, je veux modifier les lignes d'une commande en attente, afin de corriger une erreur avant validation.
+
+Critères d'acceptation :
+- Seules les commandes au statut EN_ATTENTE sont modifiables.
+- Le montant total est recalculé après chaque modification."
+"US-20 - Valider une commande",Task,High,Commandes,2,"En tant que gestionnaire de stock, je veux valider une commande, afin de confirmer son envoi au fournisseur.
+
+Critères d'acceptation :
+- Le statut passe de EN_ATTENTE à VALIDEE.
+- Une commande validée n'est plus modifiable.
+- La transition est enregistrée avec la date et l'utilisateur."
+"US-21 - Réceptionner une commande",Task,Highest,Commandes,5,"En tant que gestionnaire de stock, je veux réceptionner une commande validée, afin de mettre à jour automatiquement mes stocks.
+
+Critères d'acceptation :
+- Le statut passe de VALIDEE à LIVREE.
+- Une entrée de stock est générée automatiquement pour chaque ligne.
+- Une commande ne peut être réceptionnée qu'une seule fois."
+"US-22 - Annuler une commande",Task,Medium,Commandes,2,"En tant que gestionnaire de stock, je veux annuler une commande non livrée, afin de gérer les changements de besoin.
+
+Critères d'acceptation :
+- Seules les commandes EN_ATTENTE ou VALIDEE sont annulables.
+- Le statut passe à ANNULEE et aucun mouvement de stock n'est généré.
+- Un motif d'annulation est demandé."
+"US-23 - Suivre et filtrer les commandes",Task,High,Commandes,3,"En tant que gestionnaire de stock, je veux consulter la liste des commandes avec leur statut et la filtrer par statut, fournisseur et période, afin de suivre leur avancement.
+
+Critères d'acceptation :
+- La liste affiche le numéro, le fournisseur, la date, le montant et le statut.
+- Les filtres sont combinables.
+- Le détail d'une commande affiche toutes ses lignes."
+"US-24 - Déclencher automatiquement une alerte de stock faible",Task,Highest,Alertes,5,"En tant que gestionnaire de stock, je veux qu'une alerte soit créée automatiquement lorsque le stock d'un produit passe sous son seuil, afin d'être prévenu avant la rupture.
+
+Critères d'acceptation :
+- La vérification a lieu après chaque mouvement de stock.
+- Une seule alerte non résolue existe par produit.
+- Le message indique le produit, le stock actuel et le seuil."
+"US-25 - Consulter les alertes",Task,High,Alertes,3,"En tant que gestionnaire de stock, je veux consulter la liste des alertes actives, afin de savoir quels produits réapprovisionner.
+
+Critères d'acceptation :
+- Le nombre d'alertes non résolues est visible dans la barre de navigation.
+- La liste est filtrable par statut (active ou résolue).
+- Un lien mène directement à la fiche du produit concerné."
+"US-26 - Résoudre une alerte",Task,Medium,Alertes,2,"En tant que gestionnaire de stock, je veux marquer une alerte comme résolue, afin de garder une liste d'alertes pertinente.
+
+Critères d'acceptation :
+- La date de résolution est enregistrée.
+- Une alerte se résout automatiquement quand le stock repasse au-dessus du seuil.
+- L'historique des alertes reste consultable."
+"US-27 - Recevoir une notification email pour une alerte",Task,Low,Alertes,3,"En tant que gestionnaire de stock, je veux recevoir un email lorsqu'une alerte est créée, afin d'être informé même hors de l'application.
+
+Critères d'acceptation :
+- L'email contient le produit, le stock actuel, le seuil et un lien vers la fiche.
+- Un utilisateur peut activer ou désactiver cette notification."
+"US-28 - Afficher un tableau de bord",Task,Medium,Dashboard,5,"En tant que gestionnaire de stock, je veux un tableau de bord synthétique, afin de piloter mon activité en un coup d'œil.
+
+Critères d'acceptation :
+- Il affiche le nombre de produits, la valeur totale du stock, le nombre d'alertes actives et le nombre de commandes en cours.
+- Il liste les 5 derniers mouvements.
+- Il se charge en moins de 3 secondes."
+"US-29 - Exporter les données en CSV",Task,Low,Dashboard,3,"En tant que gestionnaire de stock, je veux exporter la liste des produits et l'historique des mouvements en CSV, afin de les exploiter dans un tableur.
+
+Critères d'acceptation :
+- Les filtres actifs sont appliqués à l'export.
+- Le fichier est encodé en UTF-8 et s'ouvre correctement dans Excel."
+"TECH-01 - Concevoir et créer le schéma de base de données",Task,Highest,Technique,5,"Traduire le diagramme de classes en schéma relationnel.
+
+Critères d'acceptation :
+- Tables, clés primaires et étrangères, contraintes d'unicité et index créés.
+- Scripts de migration versionnés.
+- Jeu de données de démonstration disponible."
+"TECH-02 - Mettre en place l'architecture et la structure du projet",Task,Highest,Technique,5,"Initialiser le projet avec une architecture en couches (présentation, service, accès aux données).
+
+Critères d'acceptation :
+- Dépôt Git avec règles de branches.
+- Structure du projet documentée dans le README.
+- Application exécutable en local en une commande."
+"TECH-03 - Développer la couche d'accès aux données",Task,High,Technique,5,"Implémenter les entités et les dépôts pour toutes les classes du modèle.
+
+Critères d'acceptation :
+- Opérations CRUD fonctionnelles pour chaque entité.
+- Transactions garantissant la cohérence stock et mouvement."
+"TECH-04 - Mettre en place les tests automatisés",Task,High,Technique,5,"Mettre en place les tests unitaires et d'intégration sur les règles métier critiques (stock, commandes, alertes).
+
+Critères d'acceptation :
+- Couverture d'au moins 70 % sur la couche service.
+- Les tests s'exécutent automatiquement dans le pipeline CI."
+"TECH-05 - Configurer le pipeline CI/CD",Task,Medium,Technique,3,"Automatiser le build, les tests et le déploiement.
+
+Critères d'acceptation :
+- Chaque pull request déclenche build et tests.
+- Le déploiement vers l'environnement de recette est automatisé."
+"TECH-06 - Rédiger la documentation technique et utilisateur",Task,Low,Technique,3,"Documenter l'architecture, l'API et le guide utilisateur.
+
+Critères d'acceptation :
+- Diagrammes UML à jour dans la documentation.
+- Guide utilisateur couvrant les parcours principaux.
+- Procédure d'installation testée par un tiers."
+"TECH-07 - Réaliser les tests de recette et corriger les anomalies",Task,Medium,Technique,5,"Valider l'ensemble des user stories avec le client avant la mise en production.
+
+Critères d'acceptation :
+- Tous les critères d'acceptation sont vérifiés.
+- Aucune anomalie bloquante ou majeure ouverte.
+- Procès-verbal de recette signé."
