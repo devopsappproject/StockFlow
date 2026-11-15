@@ -1,1 +1,55 @@
-<!DOCTYPE html><html lang="fr" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/layout :: head('Fournisseurs')}"></head><body><div class="app-shell"><header th:replace="~{fragments/layout :: header}"></header><aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}"></aside><main class="app-main"><div class="page"><h1>Fournisseurs</h1><div th:replace="~{fragments/layout :: messages}"></div><a th:href="@{/fournisseurs/nouveau}">Ajouter un fournisseur</a><form method="get"><label>Nom <input name="recherche" th:value="${recherche}"></label><label>Tri <select name="ordre"><option value="asc" th:selected="${ordre == 'asc'}">A–Z</option><option value="desc" th:selected="${ordre == 'desc'}">Z–A</option></select></label><button>Filtrer</button></form><table class="table"><thead><tr><th>Nom</th><th>Email</th><th>Statut</th></tr></thead><tbody><tr th:each="f : ${fournisseurs}"><td><a th:href="@{/fournisseurs/{id}(id=${f.id})}" th:text="${f.nom}"></a></td><td th:text="${f.email}"></td><td th:text="${f.archive ? 'Archive' : 'Actif'}"></td></tr></tbody></table><p th:if="${#lists.isEmpty(fournisseurs)}">Aucun fournisseur.</p></div></main></div><th:block th:replace="~{fragments/layout :: scripts}"></th:block></body></html>
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Fournisseurs')}">
+</head>
+<body>
+<div class="app-shell">
+<header th:replace="~{fragments/layout :: header}">
+</header>
+<aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}">
+</aside>
+<main class="app-main">
+<div class="page">
+<h1>Fournisseurs</h1>
+<div th:replace="~{fragments/layout :: messages}">
+</div>
+<a th:href="@{/fournisseurs/nouveau}">Ajouter un fournisseur</a>
+<form method="get">
+<label>Nom <input name="recherche" th:value="${recherche}">
+</label>
+<label>Tri <select name="ordre">
+<option value="asc" th:selected="${ordre == 'asc'}">Aâ€“Z</option>
+<option value="desc" th:selected="${ordre == 'desc'}">Zâ€“A</option>
+</select>
+</label>
+<button>Filtrer</button>
+</form>
+<table class="table">
+<thead>
+<tr>
+<th>Nom</th>
+<th>Email</th>
+<th>Statut</th>
+</tr>
+</thead>
+<tbody>
+<tr th:each="f : ${fournisseurs}">
+<td>
+<a th:href="@{/fournisseurs/{id}(id=${f.id})}" th:text="${f.nom}">
+</a>
+</td>
+<td th:text="${f.email}">
+</td>
+<td th:text="${f.archive ? 'Archive' : 'Actif'}">
+</td>
+</tr>
+</tbody>
+</table>
+<p th:if="${#lists.isEmpty(fournisseurs)}">Aucun fournisseur.</p>
+</div>
+</main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}">
+</th:block>
+</body>
+</html>

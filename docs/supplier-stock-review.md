@@ -1,6 +1,6 @@
 # Supplier and stock review
 
-Scope: SAD-11, SAD-12, SAD-13, SAD-14 and SAD-16 (5 of Anass's 8 assigned tickets).
+Scope: SAD-11, SAD-12, SAD-13, SAD-14, SAD-15, SAD-16 and SAD-17 (7 of Anass's 8 assigned tickets).
 
 - `/fournisseurs`: filter by name and sort A-Z/Z-A, including archived records.
 - `/fournisseurs/nouveau`: create with required name/email and contact validation.
@@ -16,6 +16,16 @@ A fresh database has no products: the stock form deliberately shows an empty sta
 
 ## Verification
 
-Java 21, `mvn test`: 26 tests pass, including supplier validation, creation, editing, linked-product rendering, active-order archive rejection, retention of completed orders, entry and adjustment audit records, invalid quantities/reasons, overflow, authentication and role checks.
+Java 21, `mvn test`: 30 tests pass, including supplier validation, creation, editing, linked-product rendering, active-order archive rejection, retention of completed orders, entry and adjustment audit records, invalid quantities/reasons, overflow, authentication and role checks.
 
-Tests use H2 in PostgreSQL compatibility mode. PostgreSQL/Docker and concurrent database lock behavior have not been integration-tested. No claim is made that SAD-15, SAD-17 or SAD-25 is complete.
+All 30 tests passed on H2 and on a separate PostgreSQL 16 database hosted in Docker. The Docker application also starts successfully against its own PostgreSQL database. Concurrent database lock behavior has not been stress-tested. SAD-25 remains outside this PR.
+
+## Stock exits and history
+
+A stock exit requires a positive quantity and cannot exceed available stock. The stock update, signed audit entry and low-stock check share one transaction and product lock. At or below `seuilAlerte`, one unresolved `AlerteStock` is created if none exists. This minimal dependency has no alert management UI.
+
+`/stock/historique` is read-only and paginated (30 rows), ordered by date then ID descending. Product, movement type, inclusive date range (Africa/Casablanca) and exact user identifier filters combine. No edit or delete HTTP handlers exist.
+
+## Local Docker verification
+
+The standard Dockerfile builds successfully. Local preview uses a compose override mapping the app to 127.0.0.1:8082 because port 8080 was occupied. PostgreSQL is bound to 127.0.0.1:5433. The override is local only; repository defaults remain unchanged. Integration tests use the separate `stockflow_test` database, never the app database.

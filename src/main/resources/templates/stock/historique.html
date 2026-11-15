@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Historique du stock')}">
+</head>
+<body>
+<div class="app-shell">
+<header th:replace="~{fragments/layout :: header}">
+</header>
+<aside th:replace="~{fragments/layout :: sidebar('stock')}">
+</aside>
+<main class="app-main">
+<div class="page">
+<h1>Historique du stock</h1>
+<p>Lecture seule. Dates filtrees selon le fuseau Africa/Casablanca.</p>
+<div th:replace="~{fragments/layout :: messages}">
+</div>
+<form method="get" class="card card-pad">
+<label>Produit<select name="produitId">
+<option value="">Tous</option>
+<option th:each="p : ${produits}" th:value="${p.id}" th:text="${p.nom}" th:selected="${p.id == produitId}">
+</option>
+</select>
+</label>
+<label>Type<select name="type">
+<option value="">Tous</option>
+<option th:each="t : ${ {'ENTREE','SORTIE','AJUSTEMENT'} }" th:value="${t}" th:text="${t}" th:selected="${t == type}">
+</option>
+</select>
+</label>
+<label>Du<input type="date" name="debut" th:value="${debut}">
+</label>
+<label>Au<input type="date" name="fin" th:value="${fin}">
+</label>
+<label>Utilisateur (identifiant exact)<input name="utilisateur" th:value="${utilisateur}">
+</label>
+<button class="btn btn-primary">Filtrer</button>
+<a th:href="@{/stock/historique}">Reinitialiser</a>
+</form>
+<p th:if="${resultat.empty}">Aucun mouvement pour ces filtres.</p>
+<table class="table" th:unless="${resultat.empty}">
+<thead>
+<tr>
+<th>Date (UTC)</th>
+<th>Produit</th>
+<th>Type</th>
+<th>Variation</th>
+<th>Utilisateur</th>
+<th>Motif</th>
+</tr>
+</thead>
+<tbody>
+<tr th:each="m : ${resultat.content}">
+<td th:text="${m.date}">
+</td>
+<td th:text="${m.produit.nom}">
+</td>
+<td th:text="${m.type}">
+</td>
+<td th:text="${m.quantite}">
+</td>
+<td th:text="${m.utilisateur}">
+</td>
+<td th:text="${m.motif}">
+</td>
+</tr>
+</tbody>
+</table>
+<a th:if="${resultat.hasPrevious()}" th:href="@{/stock/historique(page=${resultat.number - 1},produitId=${produitId},type=${type},debut=${debut},fin=${fin},utilisateur=${utilisateur})}">Precedent</a>
+<a th:if="${resultat.hasNext()}" th:href="@{/stock/historique(page=${resultat.number + 1},produitId=${produitId},type=${type},debut=${debut},fin=${fin},utilisateur=${utilisateur})}">Suivant</a>
+</div>
+</main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}">
+</th:block>
+</body>
+</html>

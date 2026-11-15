@@ -1,1 +1,41 @@
-<!DOCTYPE html><html lang="fr" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/layout :: head('Entree et ajustement de stock')}"></head><body><div class="app-shell"><header th:replace="~{fragments/layout :: header}"></header><aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}"></aside><main class="app-main"><div class="page"><h1>Entree et ajustement de stock</h1><div th:replace="~{fragments/layout :: messages}"></div><p th:if="${#lists.isEmpty(produits)}">Aucun produit disponible. Un produit doit exister avant un mouvement.</p><form th:unless="${#lists.isEmpty(produits)}" th:action="@{/stock}" method="post" class="card card-pad"><label>Produit<select name="produitId" required><option th:each="p : ${produits}" th:value="${p.id}" th:text="${p.nom + ' (stock : ' + p.stock + ')'}"></option></select></label><label>Operation<select name="type"><option value="ENTREE">Entree de stock</option><option value="AJUSTEMENT">Ajustement : stock reel compte</option></select></label><label>Quantite<input type="number" name="quantite" min="0" required></label><label>Motif (obligatoire pour un ajustement)<input name="motif" maxlength="500"></label><button class="btn btn-primary">Enregistrer</button></form></div></main></div><th:block th:replace="~{fragments/layout :: scripts}"></th:block></body></html>
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mouvements de stock')}">
+</head>
+<body>
+<div class="app-shell">
+<header th:replace="~{fragments/layout :: header}">
+</header>
+<aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}">
+</aside>
+<main class="app-main">
+<div class="page">
+<h1>Mouvements de stock</h1>
+<div th:replace="~{fragments/layout :: messages}">
+</div>
+<p th:if="${#lists.isEmpty(produits)}">Aucun produit disponible. Un produit doit exister avant un mouvement.</p>
+<form th:unless="${#lists.isEmpty(produits)}" th:action="@{/stock}" method="post" class="card card-pad">
+<label>Produit<select name="produitId" required>
+<option th:each="p : ${produits}" th:value="${p.id}" th:text="${p.nom + ' (stock : ' + p.stock + ')'}">
+</option>
+</select>
+</label>
+<label>Operation<select name="type">
+<option value="ENTREE">Entree de stock</option>
+<option value="SORTIE">Sortie de stock</option>
+<option value="AJUSTEMENT">Ajustement : stock reel compte</option>
+</select>
+</label>
+<label>Quantite<input type="number" name="quantite" min="0" required>
+</label>
+<label>Motif (obligatoire pour un ajustement)<input name="motif" maxlength="500">
+</label>
+<button class="btn btn-primary">Enregistrer</button>
+</form>
+</div>
+</main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}">
+</th:block>
+</body>
+</html>

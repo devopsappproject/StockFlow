@@ -1,1 +1,57 @@
-<!DOCTYPE html><html lang="fr" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/layout :: head('Fiche fournisseur')}"></head><body><div class="app-shell"><header th:replace="~{fragments/layout :: header}"></header><aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}"></aside><main class="app-main"><div class="page"><h1>Fiche fournisseur</h1><div th:replace="~{fragments/layout :: messages}"></div><a th:href="@{/fournisseurs}">Retour a la liste</a><h2 th:text="${fournisseur.nom}"></h2><p th:text="${fournisseur.email}"></p><p th:text="${fournisseur.contact}"></p><p th:text="${fournisseur.telephone}"></p><p th:text="${fournisseur.adresse}"></p><p th:text="${fournisseur.archive ? 'Archive' : 'Actif'}"></p><a th:href="@{/fournisseurs/{id}/modifier(id=${fournisseur.id})}">Modifier</a><form th:if="${!fournisseur.archive}" th:action="@{/fournisseurs/{id}/archiver(id=${fournisseur.id})}" method="post"><button>Archiver</button></form><h2>Produits</h2><p th:if="${#lists.isEmpty(produits)}">Aucun produit associe.</p><ul><li th:each="p : ${produits}"><span th:text="${p.nom}"></span> — Stock : <span th:text="${p.stock}"></span></li></ul><h2>Commandes</h2><p th:if="${#lists.isEmpty(commandes)}">Aucune commande.</p><ul><li th:each="c : ${commandes}"><span th:text="${c.reference}"></span> — <span th:text="${c.statut}"></span></li></ul></div></main></div><th:block th:replace="~{fragments/layout :: scripts}"></th:block></body></html>
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Fiche fournisseur')}">
+</head>
+<body>
+<div class="app-shell">
+<header th:replace="~{fragments/layout :: header}">
+</header>
+<aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}">
+</aside>
+<main class="app-main">
+<div class="page">
+<h1>Fiche fournisseur</h1>
+<div th:replace="~{fragments/layout :: messages}">
+</div>
+<a th:href="@{/fournisseurs}">Retour a la liste</a>
+<h2 th:text="${fournisseur.nom}">
+</h2>
+<p th:text="${fournisseur.email}">
+</p>
+<p th:text="${fournisseur.contact}">
+</p>
+<p th:text="${fournisseur.telephone}">
+</p>
+<p th:text="${fournisseur.adresse}">
+</p>
+<p th:text="${fournisseur.archive ? 'Archive' : 'Actif'}">
+</p>
+<a th:href="@{/fournisseurs/{id}/modifier(id=${fournisseur.id})}">Modifier</a>
+<form th:if="${!fournisseur.archive}" th:action="@{/fournisseurs/{id}/archiver(id=${fournisseur.id})}" method="post">
+<button>Archiver</button>
+</form>
+<h2>Produits</h2>
+<p th:if="${#lists.isEmpty(produits)}">Aucun produit associe.</p>
+<ul>
+<li th:each="p : ${produits}">
+<span th:text="${p.nom}">
+</span> â€” Stock : <span th:text="${p.stock}">
+</span>
+</li>
+</ul>
+<h2>Commandes</h2>
+<p th:if="${#lists.isEmpty(commandes)}">Aucune commande.</p>
+<ul>
+<li th:each="c : ${commandes}">
+<span th:text="${c.reference}">
+</span> â€” <span th:text="${c.statut}">
+</span>
+</li>
+</ul>
+</div>
+</main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}">
+</th:block>
+</body>
+</html>
