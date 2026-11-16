@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ajouter un fournisseur')}">
+</head>
+<body>
+<div class="app-shell">
+<header th:replace="~{fragments/layout :: header}">
+</header>
+<aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}">
+</aside>
+<main class="app-main">
+<div class="page" style="max-width:720px">
+<h1 class="page-title">Ajouter un fournisseur</h1>
+<div th:replace="~{fragments/layout :: messages}">
+</div>
+<p class="page-subtitle">Renseignez le nom et lâ€™email. Les autres informations sont facultatives.</p>
+<form th:action="@{/fournisseurs}" th:object="${fournisseur}" method="post" class="card card-pad">
+<div class="field">
+<label class="label" for="nom">Nom *</label>
+<input class="input" id="nom" th:field="*{nom}" type="text" maxlength="150" placeholder="Ex. Atlas Fournitures" autocomplete="organization" required>
+<p class="error-text" th:if="${#fields.hasErrors('nom')}" th:errors="*{nom}" role="alert">
+</p>
+</div>
+<div class="field">
+<label class="label" for="contact">Personne Ã  contacter</label>
+<input class="input" id="contact" th:field="*{contact}" type="text" maxlength="150" placeholder="Nom de votre interlocuteur" autocomplete="name" >
+<p class="error-text" th:if="${#fields.hasErrors('contact')}" th:errors="*{contact}" role="alert">
+</p>
+</div>
+<div class="field">
+<label class="label" for="email">Email *</label>
+<input class="input" id="email" th:field="*{email}" type="email" maxlength="254" placeholder="contact@entreprise.ma" autocomplete="email" required>
+<p class="error-text" th:if="${#fields.hasErrors('email')}" th:errors="*{email}" role="alert">
+</p>
+</div>
+<div class="field">
+<label class="label" for="telephone">TÃ©lÃ©phone</label>
+<input class="input" id="telephone" th:field="*{telephone}" type="tel" maxlength="30" placeholder="Ex. +212 600 000 000" autocomplete="tel" >
+<p class="error-text" th:if="${#fields.hasErrors('telephone')}" th:errors="*{telephone}" role="alert">
+</p>
+</div>
+<div class="field">
+<label class="label" for="adresse">Adresse</label>
+<textarea class="input" id="adresse" th:field="*{adresse}" maxlength="500" rows="3" style="height:auto;padding:12px" placeholder="Rue, ville et code postal" autocomplete="street-address"></textarea>
+<p class="error-text" th:if="${#fields.hasErrors('adresse')}" th:errors="*{adresse}" role="alert">
+</p>
+</div>
+<div class="form-actions"><a class="btn btn-subtle" th:href="@{/}">Annuler</a><button class="btn btn-primary" type="submit">Créer le fournisseur</button></div>
+</form>
+</div>
+</main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}">
+</th:block>
+</body>
+</html>
