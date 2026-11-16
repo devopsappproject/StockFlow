@@ -1,0 +1,95 @@
+﻿<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Détail commande')}">
+    <title>Détail commande - StockFlow</title>
+</head>
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('commandes')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> / <a th:href="@{/commandes}">Commandes</a> / Détail
+                    </div>
+                    <h1 class="page-title">Commande <span th:text="${commande.numero}">CMD</span></h1>
+                    <p class="page-subtitle" th:text="'Fournisseur : ' + ${commande.fournisseur.nom}">Fournisseur</p>
+                </div>
+                <a class="btn btn-outline" th:href="@{/commandes}">Retour à la liste</a>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="card card-pad" style="margin-bottom:16px">
+                <div class="flex gap-8" style="flex-wrap:wrap">
+                    <div style="min-width:180px">
+                        <div class="small muted">Numéro</div>
+                        <div><strong th:text="${commande.numero}">CMD</strong></div>
+                    </div>
+                    <div style="min-width:180px">
+                        <div class="small muted">Fournisseur</div>
+                        <div th:text="${commande.fournisseur.nom}">Fournisseur</div>
+                    </div>
+                    <div style="min-width:140px">
+                        <div class="small muted">Date</div>
+                        <div th:text="${#temporals.format(commande.dateCommande, 'dd/MM/yyyy')}">01/01/2026</div>
+                    </div>
+                    <div style="min-width:140px">
+                        <div class="small muted">Montant</div>
+                        <div><strong th:text="${#numbers.formatDecimal(commande.montant, 1, 'POINT', 2, 'COMMA')} + ' MAD'">0,00 MAD</strong></div>
+                    </div>
+                    <div style="min-width:140px">
+                        <div class="small muted">Statut</div>
+                        <div>
+                            <span class="badge"
+                                  th:classappend="${commande.statut.name() == 'LIVREE'} ? 'badge-green' :
+                                                  (${commande.statut.name() == 'ANNULEE'} ? 'badge-red' :
+                                                  (${commande.statut.name() == 'CONFIRMEE'} ? 'badge-blue' : 'badge-amber'))">
+                                <span class="dot"></span>
+                                <span th:text="${commande.statut.libelle}">Statut</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data">
+                    <thead>
+                    <tr>
+                        <th>Désignation</th>
+                        <th>Quantité</th>
+                        <th>Prix unitaire</th>
+                        <th>Total ligne</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="l : ${commande.lignes}">
+                        <td th:text="${l.designation}">Article</td>
+                        <td th:text="${l.quantite}">1</td>
+                        <td th:text="${#numbers.formatDecimal(l.prixUnitaire, 1, 'POINT', 2, 'COMMA')} + ' MAD'">0,00</td>
+                        <td th:text="${#numbers.formatDecimal(l.totalLigne, 1, 'POINT', 2, 'COMMA')} + ' MAD'">0,00</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(commande.lignes)}">
+                        <td colspan="4">
+                            <div class="empty">
+                                <div class="empty-title">Aucune ligne</div>
+                                <div class="small">Cette commande ne contient pas encore de lignes.</div>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
