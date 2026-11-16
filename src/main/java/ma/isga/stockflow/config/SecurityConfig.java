@@ -38,6 +38,8 @@ public class SecurityConfig {
                 .requestMatchers("/login", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                 // US-05 : la gestion des comptes est reservee aux administrateurs.
                 .requestMatchers("/utilisateurs/**").hasRole("ADMINISTRATEUR")
+                // Consultation des produits : administrateurs et gestionnaires.
+                .requestMatchers("/produits/**").hasAnyRole("ADMINISTRATEUR", "GESTIONNAIRE")
                 .anyRequest().authenticated()
             )
             .formLogin(form -> form

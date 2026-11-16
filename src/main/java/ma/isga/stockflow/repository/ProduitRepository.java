@@ -1,0 +1,36 @@
+package ma.isga.stockflow.repository;
+
+import ma.isga.stockflow.model.Produit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+/**
+ * Acces aux donnees des produits.
+ *
+ * La recherche est deleguee a la base (requete paginee) : aucun filtrage ni
+ * tri en memoire, ce qui garantit un temps de reponse stable meme sur un
+ * grand volume. Le fournisseur est charge avec la requete (EntityGraph) pour
+ * eviter le probleme N+1 a l'affichage.
+ */
+public interface ProduitRepository extends JpaRepository<Produit, Long> {
+
+    /**
+     * Recherche paginee par nom, reference ou fournisseur.
+     *
+     * @param q        terme de recherche (chaine vide = tous les produits)
+     * @param pageable pagination et tri
+     */
+    @EntityGraph(attributePaths = "fournisseur")
+    @Query("""
+            select p from Produit p
+            left join p.fournisseur f
+            where lower(p.nom) like lower(concat('%', :q, '%'))
+               or lower(p.reference) like lower(concat('%', :q, '%'))
+               or lower(f.nom) like lower(concat('%', :q, '%'))
+            """)
+    Page<Produit> rechercher(@Param("q") String q, Pageable pageable);
+}

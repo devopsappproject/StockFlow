@@ -109,6 +109,37 @@
         </li>
     </ul>
 
+    <!-- Stock : accessible aux administrateurs et aux gestionnaires.
+         Le controle reste fait cote serveur, l'affichage n'est qu'un confort. -->
+    <div class="nav-section-title">Stock</div>
+    <ul class="nav-list">
+        <li>
+            <a class="nav-link" th:href="@{/produits}"
+               th:classappend="${pageActive == 'produits'} ? 'active'">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 8 12 3 3 8l9 5 9-5Z"></path>
+                    <path d="m3 12 9 5 9-5"></path>
+                    <path d="m3 16 9 5 9-5"></path>
+                </svg>
+                Produits
+            </a>
+        </li>
+        <li>
+            <a class="nav-link" th:href="@{/fournisseurs/nouveau}"
+               th:classappend="${pageActive == 'fournisseurs'} ? 'active'">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 3h15v13H1z"></path>
+                    <path d="M16 8h4l3 3v5h-7V8z"></path>
+                    <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                    <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                </svg>
+                Fournisseurs
+            </a>
+        </li>
+    </ul>
+
     <!-- L'entree n'apparait que pour les administrateurs.
          Le controle reste fait cote serveur, l'affichage n'est qu'un confort. -->
     <div class="nav-section-title" sec:authorize="hasRole('ADMINISTRATEUR')">Administration</div>
@@ -128,10 +159,6 @@
         </li>
     </ul>
 
-    <ul class="nav-list">
-        <li><a class="nav-link" th:href="@{/fournisseurs/nouveau}"
-               th:classappend="${pageActive == 'fournisseurs'} ? 'active'">Ajouter un fournisseur</a></li>
-    </ul>
 </aside>
 
 

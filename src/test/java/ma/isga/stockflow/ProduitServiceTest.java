@@ -1,0 +1,173 @@
+package ma.isga.stockflow;
+
+import ma.isga.stockflow.model.Fournisseur;
+import ma.isga.stockflow.model.Produit;
+import ma.isga.stockflow.repository.FournisseurRepository;
+import ma.isga.stockflow.repository.ProduitRepository;
+import ma.isga.stockflow.service.ProduitService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Page;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Tests des regles de consultation des produits : recherche (nom / reference /
+ * fournisseur), pagination, tri et detection du seuil.
+ */
+@SpringBootTest
+@Transactional
+class ProduitServiceTest {
+
+    @Autowired private ProduitService service;
+    @Autowired private ProduitRepository produits;
+    @Autowired private FournisseurRepository fournisseurs;
+
+    private Fournisseur atlas;
+    private Fournisseur nova;
+
+    @BeforeEach
+    void initialiser() {
+        produits.deleteAll();
+        fournisseurs.deleteAll();
+
+        atlas = fournisseur("Atlas Fournitures");
+        nova = fournisseur("Nova Distribution");
+
+        creer("REF-001", "Clavier mecanique", "349.90", 42, 10, atlas);
+        creer("REF-002", "Souris optique", "99.00", 5, 10, atlas);      // sous seuil
+        creer("REF-003", "Ecran 27 pouces", "1899.00", 12, 5, nova);
+        creer("REF-004", "Casque audio", "249.50", 3, 3, nova);         // sous seuil (egal)
+    }
+
+    private Fournisseur fournisseur(String nom) {
+        Fournisseur f = new Fournisseur();
+        f.setNom(nom);
+        f.setEmail(nom.toLowerCase().replace(" ", ".") + "@stockflow.ma");
+        return fournisseurs.save(f);
+    }
+
+    private Produit creer(String reference, String nom, String prix,
+                          int stock, int seuil, Fournisseur fournisseur) {
+        Produit p = new Produit(reference, nom, new BigDecimal(prix), stock, seuil, fournisseur);
+        return produits.save(p);
+    }
+
+    // ---------- Recherche ----------
+
+    @Test
+    @DisplayName("Recherche par nom, insensible a la casse")
+    void rechercheParNom() {
+        Page<Produit> page = service.rechercher("CLAVIER", 0, 20, "nom", "asc");
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).getReference()).isEqualTo("REF-001");
+    }
+
+    @Test
+    @DisplayName("Recherche par reference")
+    void rechercheParReference() {
+        Page<Produit> page = service.rechercher("REF-003", 0, 20, "nom", "asc");
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).getNom()).isEqualTo("Ecran 27 pouces");
+    }
+
+    @Test
+    @DisplayName("Recherche par fournisseur")
+    void rechercheParFournisseur() {
+        Page<Produit> page = service.rechercher("nova", 0, 20, "nom", "asc");
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent())
+                .extracting(Produit::getReference)
+                .containsExactlyInAnyOrder("REF-003", "REF-004");
+    }
+
+    @Test
+    @DisplayName("Une recherche vide renvoie tous les produits")
+    void rechercheVideRenvoieTout() {
+        assertThat(service.rechercher(null, 0, 20, "nom", "asc").getTotalElements()).isEqualTo(4);
+        assertThat(service.rechercher("   ", 0, 20, "nom", "asc").getTotalElements()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Une recherche sans resultat renvoie une page vide")
+    void rechercheSansResultat() {
+        Page<Produit> page = service.rechercher("inexistant-xyz", 0, 20, "nom", "asc");
+
+        assertThat(page.getTotalElements()).isZero();
+        assertThat(page.getContent()).isEmpty();
+    }
+
+    // ---------- Pagination & tri ----------
+
+    @Test
+    @DisplayName("La pagination decoupe les resultats et expose le nombre de pages")
+    void pagination() {
+        Page<Produit> premiere = service.rechercher("", 0, 2, "nom", "asc");
+        assertThat(premiere.getContent()).hasSize(2);
+        assertThat(premiere.getTotalElements()).isEqualTo(4);
+        assertThat(premiere.getTotalPages()).isEqualTo(2);
+
+        Page<Produit> seconde = service.rechercher("", 1, 2, "nom", "asc");
+        assertThat(seconde.getNumber()).isEqualTo(1);
+        assertThat(seconde.getContent()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Le tri par prix descendant place le produit le plus cher en tete")
+    void triParPrixDescendant() {
+        Page<Produit> page = service.rechercher("", 0, 20, "prix", "desc");
+
+        assertThat(page.getContent().get(0).getReference()).isEqualTo("REF-003");
+        assertThat(page.getContent().get(3).getReference()).isEqualTo("REF-002");
+    }
+
+    @Test
+    @DisplayName("Le tri par nom ascendant est respecte")
+    void triParNomAscendant() {
+        Page<Produit> page = service.rechercher("", 0, 20, "nom", "asc");
+
+        assertThat(page.getContent().get(0).getNom()).isEqualTo("Casque audio");
+    }
+
+    @Test
+    @DisplayName("Le tri par fournisseur est autorise")
+    void triParFournisseur() {
+        Page<Produit> page = service.rechercher("", 0, 20, "fournisseur.nom", "asc");
+
+        assertThat(page.getTotalElements()).isEqualTo(4);
+        assertThat(page.getContent().get(0).getFournisseur().getNom()).isEqualTo("Atlas Fournitures");
+    }
+
+    @Test
+    @DisplayName("Une colonne de tri inconnue retombe sur le tri par defaut (whitelist)")
+    void triInconnuIgnore() {
+        Page<Produit> page = service.rechercher("", 0, 20, "colonne_inexistante", "asc");
+
+        assertThat(page.getTotalElements()).isEqualTo(4);
+        assertThat(page.getContent().get(0).getNom()).isEqualTo("Casque audio");
+    }
+
+    // ---------- Seuil ----------
+
+    @Test
+    @DisplayName("Les produits a stock inferieur ou egal au seuil sont signales")
+    void detectionSousSeuil() {
+        Page<Produit> page = service.rechercher("", 0, 20, "reference", "asc");
+
+        assertThat(page.getContent())
+                .filteredOn(Produit::estSousSeuil)
+                .extracting(Produit::getReference)
+                .containsExactly("REF-002", "REF-004");
+
+        assertThat(page.getContent().get(0).estSousSeuil()).isFalse(); // REF-001
+    }
+}
