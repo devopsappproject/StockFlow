@@ -14,6 +14,8 @@ import java.util.Optional;
 
 public interface CommandeRepository extends JpaRepository<Commande, Long> {
 
+    List<Commande> findByFournisseurIdOrderByIdDesc(Long fournisseurId);
+
     @EntityGraph(attributePaths = "fournisseur")
     @Query("""
             select c from Commande c

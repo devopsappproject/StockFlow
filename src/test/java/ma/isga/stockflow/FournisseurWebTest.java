@@ -15,10 +15,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FournisseurWebTest {
  @Autowired MockMvc mvc;
  @Autowired FournisseurRepository repository;
+ @Test @WithMockUser(roles="GESTIONNAIRE")
+ void repertoireFiltreEtOuvreLaFiche() throws Exception {
+  var atlas = new ma.isga.stockflow.model.Fournisseur();
+  atlas.setNom("Atlas");
+  atlas.setEmail("atlas@example.com");
+  repository.save(atlas);
+  var autre = new ma.isga.stockflow.model.Fournisseur();
+  autre.setNom("Rif");
+  autre.setEmail("rif@example.com");
+  repository.save(autre);
+  mvc.perform(get("/fournisseurs").param("q", "AT"))
+   .andExpect(status().isOk())
+   .andExpect(model().attribute("fournisseurs", org.hamcrest.Matchers.contains(atlas)))
+   .andExpect(content().string(org.hamcrest.Matchers.containsString("/fournisseurs/nouveau")));
+  mvc.perform(get("/fournisseurs/" + atlas.getId())).andExpect(status().isOk())
+   .andExpect(model().attribute("fournisseur", atlas));
+ }
+
  @Test @WithMockUser(roles="GESTIONNAIRE") void creation() throws Exception {
   mvc.perform(get("/fournisseurs/nouveau")).andExpect(status().isOk());
   mvc.perform(post("/fournisseurs").with(csrf()).param("nom"," ACME ").param("email","contact@acme.ma").param("telephone","+212 600000000"))
-   .andExpect(redirectedUrl("/fournisseurs/nouveau")).andExpect(flash().attributeExists("messageSucces"));
+   .andExpect(redirectedUrl("/fournisseurs")).andExpect(flash().attributeExists("messageSucces"));
   assertThat(repository.findAll()).singleElement().satisfies(f -> assertThat(f.getNom()).isEqualTo("ACME"));
  }
  @Test @WithMockUser(roles="GESTIONNAIRE") void validation() throws Exception {
