@@ -13,7 +13,7 @@
 <h1 class="page-title">Ajouter un fournisseur</h1>
 <div th:replace="~{fragments/layout :: messages}">
 </div>
-<p class="page-subtitle">Renseignez le nom et lâ€™email. Les autres informations sont facultatives.</p>
+<p class="page-subtitle">Renseignez le nom et l’email. Les autres informations sont facultatives.</p>
 <form th:action="@{/fournisseurs}" th:object="${fournisseur}" method="post" class="card card-pad">
 <div class="field">
 <label class="label" for="nom">Nom *</label>
@@ -22,7 +22,7 @@
 </p>
 </div>
 <div class="field">
-<label class="label" for="contact">Personne Ã  contacter</label>
+<label class="label" for="contact">Personne à contacter</label>
 <input class="input" id="contact" th:field="*{contact}" type="text" maxlength="150" placeholder="Nom de votre interlocuteur" autocomplete="name" >
 <p class="error-text" th:if="${#fields.hasErrors('contact')}" th:errors="*{contact}" role="alert">
 </p>
@@ -34,7 +34,7 @@
 </p>
 </div>
 <div class="field">
-<label class="label" for="telephone">TÃ©lÃ©phone</label>
+<label class="label" for="telephone">Téléphone</label>
 <input class="input" id="telephone" th:field="*{telephone}" type="tel" maxlength="30" placeholder="Ex. +212 600 000 000" autocomplete="tel" >
 <p class="error-text" th:if="${#fields.hasErrors('telephone')}" th:errors="*{telephone}" role="alert">
 </p>
