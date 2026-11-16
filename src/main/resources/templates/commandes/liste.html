@@ -1,0 +1,116 @@
+﻿<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Commandes')}">
+    <title>Commandes - StockFlow</title>
+</head>
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('commandes')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb"><a th:href="@{/}">Tableau de bord</a> / Achats</div>
+                    <h1 class="page-title">Commandes</h1>
+                    <p class="page-subtitle">Suivez l'avancement des commandes et filtrez par statut, fournisseur et période.</p>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <form class="toolbar" th:action="@{/commandes}" method="get" style="flex-wrap:wrap">
+                <div class="field" style="min-width:180px;margin:0">
+                    <label class="label" for="statut">Statut</label>
+                    <select class="input" id="statut" name="statut">
+                        <option value="">Tous</option>
+                        <option th:each="s : ${statuts}" th:value="${s}" th:text="${s.libelle}"
+                                th:selected="${statutSelectionne == s}"></option>
+                    </select>
+                </div>
+                <div class="field" style="min-width:220px;margin:0">
+                    <label class="label" for="fournisseurId">Fournisseur</label>
+                    <select class="input" id="fournisseurId" name="fournisseurId">
+                        <option value="">Tous</option>
+                        <option th:each="f : ${fournisseurs}" th:value="${f.id}" th:text="${f.nom}"
+                                th:selected="${fournisseurSelectionne != null and fournisseurSelectionne == f.id}"></option>
+                    </select>
+                </div>
+                <div class="field" style="min-width:170px;margin:0">
+                    <label class="label" for="debut">Du</label>
+                    <input class="input" type="date" id="debut" name="debut" th:value="${debut}">
+                </div>
+                <div class="field" style="min-width:170px;margin:0">
+                    <label class="label" for="fin">Au</label>
+                    <input class="input" type="date" id="fin" name="fin" th:value="${fin}">
+                </div>
+                <div style="align-self:flex-end;display:flex;gap:8px">
+                    <button class="btn btn-outline" type="submit">Filtrer</button>
+                    <a class="btn btn-subtle" th:href="@{/commandes}">Effacer</a>
+                </div>
+                <span class="spacer"></span>
+                <span class="small muted" style="align-self:flex-end">
+                    <span th:text="${#lists.size(commandes)}">0</span> commande(s)
+                </span>
+            </form>
+
+            <div class="table-wrap">
+                <table class="data">
+                    <thead>
+                    <tr>
+                        <th>Numéro</th>
+                        <th>Fournisseur</th>
+                        <th>Date</th>
+                        <th>Montant</th>
+                        <th>Statut</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="c : ${commandes}">
+                        <td><strong th:text="${c.numero}">CMD-001</strong></td>
+                        <td th:text="${c.fournisseur != null ? c.fournisseur.nom : '-'}">Fournisseur</td>
+                        <td class="muted small"
+                            th:text="${c.dateCommande != null ? #temporals.format(c.dateCommande, 'dd/MM/yyyy') : '-'}">01/01/2026</td>
+                        <td th:text="${#numbers.formatDecimal(c.montant, 1, 'POINT', 2, 'COMMA')} + ' MAD'">0,00 MAD</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${c.statut.name() == 'LIVREE'} ? 'badge-green' :
+                                                  (${c.statut.name() == 'ANNULEE'} ? 'badge-red' :
+                                                  (${c.statut.name() == 'CONFIRMEE'} ? 'badge-blue' : 'badge-amber'))">
+                                <span class="dot"></span>
+                                <span th:text="${c.statut.libelle}">En attente</span>
+                            </span>
+                        </td>
+                        <td class="actions">
+                            <a class="btn btn-sm btn-outline" th:href="@{/commandes/{id}(id=${c.id})}">Détail</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(commandes)}">
+                        <td colspan="6">
+                            <div class="empty">
+                                <div class="empty-icon">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         stroke-width="2" stroke-linecap="round">
+                                        <circle cx="11" cy="11" r="7"></circle>
+                                        <path d="m20 20-3.5-3.5"></path>
+                                    </svg>
+                                </div>
+                                <div class="empty-title">Aucune commande trouvée</div>
+                                <div class="small">Modifiez les filtres pour afficher des résultats.</div>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
