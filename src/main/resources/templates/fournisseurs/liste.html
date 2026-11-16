@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Fournisseurs')}"></head>
+<body>
+<div class="app-shell">
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}"></aside>
+    <main class="app-main">
+        <div class="page">
+            <div class="page-head">
+                <div class="page-head-text">
+                    <h1 class="page-title">Fournisseurs</h1>
+                </div>
+                <a class="btn btn-primary" th:href="@{/fournisseurs/nouveau}">Ajouter un fournisseur</a>
+            </div>
+            <div th:replace="~{fragments/layout :: messages}"></div>
+            <form class="toolbar" method="get" th:action="@{/fournisseurs}" style="flex-wrap:wrap">
+                <label class="label" for="q">Nom</label>
+                <input class="input" style="width:auto" id="q" name="q" type="search" th:value="${q}">
+                <label class="label" for="ordre">Trier par nom</label>
+                <select class="select" style="width:auto" id="ordre" name="ordre">
+                    <option value="asc">A–Z</option>
+                    <option value="desc" th:selected="${ordre == 'desc'}">Z–A</option>
+                </select>
+                <button class="btn btn-outline">Filtrer</button>
+                <a class="btn btn-subtle" th:href="@{/fournisseurs}">Effacer</a>
+            </form>
+            <p th:if="${#lists.isEmpty(fournisseurs)}">Aucun fournisseur trouvé.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(fournisseurs)}">
+                <table class="data">
+                    <thead><tr><th>Nom</th><th>Email</th><th>Téléphone</th></tr></thead>
+                    <tbody>
+                    <tr th:each="f : ${fournisseurs}">
+                        <td><a th:href="@{/fournisseurs/{id}(id=${f.id})}" th:text="${f.nom}"></a></td>
+                        <td th:text="${f.email}"></td>
+                        <td th:text="${f.telephone}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

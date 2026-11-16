@@ -17,6 +17,8 @@ import org.springframework.data.repository.query.Param;
  * eviter le probleme N+1 a l'affichage.
  */
 public interface ProduitRepository extends JpaRepository<Produit, Long> {
+    java.util.List<Produit> findByFournisseurIdOrderByNomAsc(Long fournisseurId);
+
 
     /**
      * Recherche paginee par nom, reference ou fournisseur.

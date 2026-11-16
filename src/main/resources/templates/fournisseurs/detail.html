@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Fiche fournisseur')}"></head>
+<body>
+<div class="app-shell">
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('fournisseurs')}"></aside>
+    <main class="app-main">
+        <div class="page">
+            <a th:href="@{/fournisseurs}">Retour aux fournisseurs</a>
+            <h1 class="page-title" th:text="${fournisseur.nom}"></h1>
+            <dl>
+                <dt>Email</dt><dd th:text="${fournisseur.email}"></dd>
+                <dt>Contact</dt><dd th:text="${fournisseur.contact}"></dd>
+                <dt>Téléphone</dt><dd th:text="${fournisseur.telephone}"></dd>
+                <dt>Adresse</dt><dd th:text="${fournisseur.adresse}"></dd>
+            </dl>
+            <h2>Produits associés</h2>
+            <p th:if="${#lists.isEmpty(produits)}">Aucun produit associé.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(produits)}">
+                <table class="data">
+                    <thead><tr><th>Référence</th><th>Nom</th><th>Stock</th></tr></thead>
+                    <tbody>
+                    <tr th:each="produit : ${produits}">
+                        <td th:text="${produit.reference}"></td>
+                        <td th:text="${produit.nom}"></td>
+                        <td th:text="${produit.stockActuel}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <h2>Commandes associées</h2>
+            <p th:if="${#lists.isEmpty(commandes)}">Aucune commande associée.</p>
+            <ul>
+                <li th:each="commande : ${commandes}">
+                    <a th:href="@{/commandes/{id}(id=${commande.id})}" th:text="${commande.numero}"></a>
+                    <span th:text="${commande.statut.libelle}"></span>
+                </li>
+            </ul>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
