@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Produits')}">
+    <title>Produits - StockFlow</title>
+</head>
+
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('produits')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> / Stock
+                    </div>
+                    <h1 class="page-title">Produits</h1>
+                    <p class="page-subtitle">
+                        Consultez le catalogue, recherchez par nom, reference ou fournisseur
+                        et reperez les produits sous leur seuil de reapprovisionnement.
+                    </p>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <!-- ---------- Recherche ---------- -->
+            <form class="toolbar" th:action="@{/produits}" method="get">
+                <div class="search">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-3.5-3.5"></path>
+                    </svg>
+                    <input type="search" name="recherche" th:value="${recherche}"
+                           placeholder="Rechercher par nom, reference ou fournisseur"
+                           aria-label="Rechercher un produit">
+                </div>
+                <input type="hidden" name="tri" th:value="${tri}">
+                <input type="hidden" name="dir" th:value="${dir}">
+                <input type="hidden" name="size" th:value="${taille}">
+                <button class="btn btn-outline" type="submit">Rechercher</button>
+                <a class="btn btn-subtle" th:href="@{/produits}" th:if="${!#strings.isEmpty(recherche)}">
+                    Effacer
+                </a>
+                <span class="spacer"></span>
+                <span class="small muted">
+                    <span th:text="${pageProduits.totalElements}">0</span> produit(s)
+                </span>
+            </form>
+
+            <!-- ---------- Tableau ---------- -->
+            <div class="table-wrap">
+                <table class="data">
+                    <thead>
+                    <tr>
+                        <th>
+                            <a class="sort-link"
+                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='reference', dir=${tri == 'reference' and dir == 'asc'} ? 'desc' : 'asc')}">
+                                Reference
+                                <span class="sort-indicator" th:if="${tri == 'reference'}"
+                                      th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a class="sort-link"
+                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='nom', dir=${tri == 'nom' and dir == 'asc'} ? 'desc' : 'asc')}">
+                                Nom
+                                <span class="sort-indicator" th:if="${tri == 'nom'}"
+                                      th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
+                            </a>
+                        </th>
+                        <th>Fournisseur</th>
+                        <th>
+                            <a class="sort-link"
+                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='prix', dir=${tri == 'prix' and dir == 'asc'} ? 'desc' : 'asc')}">
+                                Prix
+                                <span class="sort-indicator" th:if="${tri == 'prix'}"
+                                      th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a class="sort-link"
+                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='stockActuel', dir=${tri == 'stockActuel' and dir == 'asc'} ? 'desc' : 'asc')}">
+                                Stock actuel
+                                <span class="sort-indicator" th:if="${tri == 'stockActuel'}"
+                                      th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a class="sort-link"
+                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='seuil', dir=${tri == 'seuil' and dir == 'asc'} ? 'desc' : 'asc')}">
+                                Seuil
+                                <span class="sort-indicator" th:if="${tri == 'seuil'}"
+                                      th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
+                            </a>
+                        </th>
+                        <th>Etat</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+
+                    <tr th:each="p : ${produits}"
+                        th:classappend="${p.estSousSeuil()} ? 'row-sous-seuil'">
+
+                        <td class="mono" th:text="${p.reference}">REF-000</td>
+
+                        <td>
+                            <span class="cell-user-name" th:text="${p.nom}">Produit</span>
+                        </td>
+
+                        <td class="muted"
+                            th:text="${p.fournisseur != null} ? ${p.fournisseur.nom} : '—'">—</td>
+
+                        <td class="mono nowrap"
+                            th:text="${#numbers.formatDecimal(p.prix, 1, 'POINT', 2, 'COMMA')} + ' MAD'">
+                            0,00 MAD
+                        </td>
+
+                        <td th:text="${p.stockActuel}">0</td>
+
+                        <td th:text="${p.seuil}">0</td>
+
+                        <td>
+                            <span class="badge badge-red" th:if="${p.estSousSeuil()}">
+                                <span class="dot"></span>Sous seuil
+                            </span>
+                            <span class="badge badge-green" th:unless="${p.estSousSeuil()}">
+                                <span class="dot"></span>Disponible
+                            </span>
+                        </td>
+                    </tr>
+
+                    <tr th:if="${#lists.isEmpty(produits)}">
+                        <td colspan="7">
+                            <div class="empty">
+                                <div class="empty-icon">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <path d="M21 8 12 3 3 8l9 5 9-5Z"></path>
+                                        <path d="m3 12 9 5 9-5"></path>
+                                        <path d="m3 16 9 5 9-5"></path>
+                                    </svg>
+                                </div>
+                                <div class="empty-title">Aucun produit trouve</div>
+                                <div class="small">Modifiez votre recherche pour elargir les resultats.</div>
+                            </div>
+                        </td>
+                    </tr>
+
+                    </tbody>
+                </table>
+
+                <!-- ---------- Pagination ---------- -->
+                <div class="pagination" th:if="${pageProduits.totalPages > 0}">
+                    <a class="page-link"
+                       th:classappend="${!pageProduits.hasPrevious()} ? 'disabled'"
+                       th:href="@{/produits(recherche=${recherche}, page=${pageProduits.number - 1}, size=${taille}, tri=${tri}, dir=${dir})}">
+                        Precedent
+                    </a>
+
+                    <span class="page-numbers">
+                        <a th:each="i : ${numerosPage}"
+                           class="page-link"
+                           th:classappend="${i == pageProduits.number} ? 'active'"
+                           th:href="@{/produits(recherche=${recherche}, page=${i}, size=${taille}, tri=${tri}, dir=${dir})}"
+                           th:text="${i + 1}">1</a>
+                    </span>
+
+                    <a class="page-link"
+                       th:classappend="${!pageProduits.hasNext()} ? 'disabled'"
+                       th:href="@{/produits(recherche=${recherche}, page=${pageProduits.number + 1}, size=${taille}, tri=${tri}, dir=${dir})}">
+                        Suivant
+                    </a>
+
+                    <span class="spacer"></span>
+                    <span class="small muted">
+                        Page <span th:text="${pageProduits.number + 1}">1</span>
+                        sur <span th:text="${pageProduits.totalPages}">1</span>
+                        (<span th:text="${pageProduits.totalElements}">0</span> produits)
+                    </span>
+                </div>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+
+</body>
+</html>
