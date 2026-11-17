@@ -3,7 +3,6 @@ package ma.isga.stockflow.controller;
 import jakarta.validation.Valid;
 import ma.isga.stockflow.dto.CommandeForm;
 import ma.isga.stockflow.dto.LigneCommandeForm;
-import ma.isga.stockflow.dto.ProduitOption;
 import ma.isga.stockflow.model.Commande;
 import ma.isga.stockflow.model.StatutCommande;
 import ma.isga.stockflow.repository.FournisseurRepository;
@@ -21,11 +20,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Controller
 @RequestMapping("/commandes")
@@ -65,8 +62,9 @@ public class CommandeController {
     }
 
     @GetMapping("/nouveau")
-    public String formulaireCreation(Model model) {
+    public String formulaireCreation(@RequestParam(required = false) Long fournisseurId, Model model) {
         CommandeForm form = new CommandeForm();
+        form.setFournisseurId(fournisseurId);
         form.getLignes().add(new LigneCommandeForm());
         return formulaire(model, form);
     }
@@ -90,12 +88,6 @@ public class CommandeController {
             model.addAttribute("messageErreur", e.getMessage());
             return formulaire(model, form);
         }
-    }
-
-    @GetMapping("/produits")
-    @ResponseBody
-    public List<ProduitOption> produits(@RequestParam Long fournisseurId) {
-        return service.produitsProposables(fournisseurId);
     }
 
     private String formulaire(Model model, CommandeForm form) {

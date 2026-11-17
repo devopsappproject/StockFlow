@@ -46,11 +46,15 @@
                             </select>
                             <p class="error-text" th:if="${#fields.hasErrors('fournisseurId')}"
                                th:errors="*{fournisseurId}"></p>
-                            <p class="help">Seuls les produits actifs de ce fournisseur peuvent être commandés.</p>
+                            <p class="help">Le changement de fournisseur recharge la liste de ses produits.</p>
                         </div>
                     </div>
 
                     <p class="error-text" th:if="${#fields.hasErrors('lignes')}" th:errors="*{lignes}"></p>
+
+                    <p class="help" th:if="${form.fournisseurId != null and #lists.isEmpty(produits)}">
+                        Aucun produit actif n'est associe a ce fournisseur. Ajoutez d'abord des produits pour ce fournisseur.
+                    </p>
 
                     <div class="table-wrap" style="margin-top:16px">
                         <table class="data">
@@ -105,6 +109,22 @@
                                     <button type="button" class="btn btn-sm btn-outline supprimer-ligne">Retirer</button>
                                 </td>
                             </tr>
+                            <tr class="ligne" id="ligne-modele" hidden>
+                                <td>
+                                    <select class="input produit-select" data-champ="produitId" required>
+                                        <option value="">Choisir un produit</option>
+                                        <option th:each="p : ${produits}" th:value="${p.id}"
+                                                th:text="${p.reference + ' - ' + p.nom}"
+                                                th:attr="data-prix=${p.prix}"></option>
+                                    </select>
+                                </td>
+                                <td><input class="input quantite-input" type="number" min="1" step="1"
+                                           data-champ="quantite" placeholder="Ex. 5" required></td>
+                                <td><input class="input prix-input" type="number" min="0.01" step="0.01"
+                                           data-champ="prixUnitaire" placeholder="Ex. 349.90" required></td>
+                                <td class="total-ligne small">0,00 MAD</td>
+                                <td><button type="button" class="btn btn-sm btn-outline supprimer-ligne">Retirer</button></td>
+                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -127,29 +147,17 @@
     </main>
 </div>
 
-<template id="modele-ligne">
-    <tr class="ligne">
-        <td>
-            <select class="input produit-select" data-champ="produitId" required>
-                <option value="">Choisir un produit</option>
-            </select>
-        </td>
-        <td><input class="input quantite-input" type="number" min="1" step="1"
-                   data-champ="quantite" placeholder="Ex. 5" required></td>
-        <td><input class="input prix-input" type="number" min="0.01" step="0.01"
-                   data-champ="prixUnitaire" placeholder="Ex. 349.90" required></td>
-        <td class="total-ligne small">0,00 MAD</td>
-        <td><button type="button" class="btn btn-sm btn-outline supprimer-ligne">Retirer</button></td>
-    </tr>
-</template>
-
 <script>
     (function () {
         const selectFournisseur = document.getElementById('fournisseurId');
         const corps = document.getElementById('corps-lignes');
-        const modele = document.getElementById('modele-ligne');
+        const modele = document.getElementById('ligne-modele');
         const totalCommande = document.getElementById('total-commande');
-        let produits = [];
+        const form = document.querySelector('form.commande-form');
+
+        function lignesVisibles() {
+            return Array.from(corps.querySelectorAll('tr.ligne:not(#ligne-modele)'));
+        }
 
         function formatMontant(montant) {
             return new Intl.NumberFormat('fr-MA', {
@@ -158,27 +166,9 @@
             }).format(montant) + ' MAD';
         }
 
-        function remplirSelect(select, selection) {
-            select.innerHTML = '';
-            const vide = document.createElement('option');
-            vide.value = '';
-            vide.textContent = 'Choisir un produit';
-            select.appendChild(vide);
-            produits.forEach(function (produit) {
-                const option = document.createElement('option');
-                option.value = String(produit.id);
-                option.textContent = produit.reference + ' - ' + produit.nom;
-                option.dataset.prix = produit.prix;
-                select.appendChild(option);
-            });
-            if (selection) {
-                select.value = String(selection);
-            }
-        }
-
         function actualiserTotaux() {
             let total = 0;
-            corps.querySelectorAll('tr.ligne').forEach(function (ligne) {
+            lignesVisibles().forEach(function (ligne) {
                 const quantite = parseFloat(ligne.querySelector('.quantite-input').value) || 0;
                 const prix = parseFloat(ligne.querySelector('.prix-input').value) || 0;
                 ligne.querySelector('.total-ligne').textContent = formatMontant(quantite * prix);
@@ -188,7 +178,7 @@
         }
 
         function reindexer() {
-            const lignes = corps.querySelectorAll('tr.ligne');
+            const lignes = lignesVisibles();
             lignes.forEach(function (ligne, index) {
                 ligne.querySelectorAll('[data-champ]').forEach(function (champ) {
                     champ.name = 'lignes[' + index + '].' + champ.dataset.champ;
@@ -198,53 +188,23 @@
             actualiserTotaux();
         }
 
-        async function chargerProduits() {
-            const id = selectFournisseur.value;
-            if (!id) {
-                produits = [];
-            } else {
-                const reponse = await fetch('/commandes/produits?fournisseurId=' + encodeURIComponent(id), {
-                    headers: {'Accept': 'application/json'}
-                });
-                produits = reponse.ok ? await reponse.json() : [];
-            }
-            corps.querySelectorAll('tr.ligne').forEach(function (ligne) {
-                const select = ligne.querySelector('.produit-select');
-                const selection = select.value;
-                remplirSelect(select, selection);
-                const prix = ligne.querySelector('.prix-input');
-                const produit = produits.find(p => String(p.id) === String(selection));
-                if (produit && (!prix.value || prix.dataset.auto === 'true')) {
-                    prix.value = Number(produit.prix).toFixed(2);
-                    prix.dataset.auto = 'true';
-                }
-            });
-            actualiserTotaux();
-        }
-
         selectFournisseur.addEventListener('change', function () {
-            corps.querySelectorAll('tr.ligne').forEach(function (ligne) {
-                ligne.querySelector('.produit-select').value = '';
-                const prix = ligne.querySelector('.prix-input');
-                prix.value = '';
-                prix.dataset.auto = 'true';
-            });
-            chargerProduits();
+            const url = form.getAttribute('action');
+            const id = selectFournisseur.value;
+            window.location.href = id ? url + '?fournisseurId=' + encodeURIComponent(id) : url;
         });
 
         document.getElementById('ajouter-ligne').addEventListener('click', function () {
-            const ligne = modele.content.firstElementChild.cloneNode(true);
-            remplirSelect(ligne.querySelector('.produit-select'), null);
+            const ligne = modele.cloneNode(true);
+            ligne.removeAttribute('id');
+            ligne.hidden = false;
             corps.appendChild(ligne);
             reindexer();
         });
 
         corps.addEventListener('click', function (evenement) {
             const bouton = evenement.target.closest('.supprimer-ligne');
-            if (!bouton) {
-                return;
-            }
-            if (corps.querySelectorAll('tr.ligne').length > 1) {
+            if (bouton && lignesVisibles().length > 1) {
                 bouton.closest('tr').remove();
                 reindexer();
             }
@@ -252,26 +212,18 @@
 
         corps.addEventListener('change', function (evenement) {
             if (evenement.target.classList.contains('produit-select')) {
-                const ligne = evenement.target.closest('tr');
-                const prix = ligne.querySelector('.prix-input');
-                const produit = produits.find(p => String(p.id) === String(evenement.target.value));
-                if (produit) {
-                    prix.value = Number(produit.prix).toFixed(2);
-                    prix.dataset.auto = 'true';
-                }
+                const select = evenement.target;
+                const prix = select.closest('tr').querySelector('.prix-input');
+                const option = select.options[select.selectedIndex];
+                prix.value = option && option.dataset.prix ? Number(option.dataset.prix).toFixed(2) : '';
             }
             actualiserTotaux();
         });
 
-        corps.addEventListener('input', function (evenement) {
-            if (evenement.target.classList.contains('prix-input')) {
-                evenement.target.dataset.auto = 'false';
-            }
-            actualiserTotaux();
-        });
+        corps.addEventListener('input', actualiserTotaux);
 
-        document.querySelector('form.commande-form').addEventListener('submit', function () {
-            corps.querySelectorAll('tr.ligne').forEach(function (ligne) {
+        form.addEventListener('submit', function () {
+            lignesVisibles().forEach(function (ligne) {
                 const produit = ligne.querySelector('.produit-select').value;
                 const quantite = ligne.querySelector('.quantite-input').value;
                 const prix = ligne.querySelector('.prix-input').value;
@@ -282,9 +234,6 @@
             reindexer();
         });
 
-        if (selectFournisseur.value) {
-            chargerProduits();
-        }
         reindexer();
     })();
 </script>

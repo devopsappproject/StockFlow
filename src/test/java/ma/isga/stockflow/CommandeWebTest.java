@@ -21,13 +21,11 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,7 +42,6 @@ class CommandeWebTest {
     @Autowired private ProduitRepository produits;
 
     private Long atlasId;
-    private Long novaId;
     private Long clavierId;
     private Long sourisId;
     private Long ecranId;
@@ -58,7 +55,6 @@ class CommandeWebTest {
         Fournisseur atlas = fournisseur("Atlas Fournitures");
         Fournisseur nova = fournisseur("Nova Distribution");
         atlasId = atlas.getId();
-        novaId = nova.getId();
 
         clavierId = produit("REF-001", "Clavier mecanique", "349.90", atlas).getId();
         sourisId = produit("REF-002", "Souris optique", "99.00", atlas).getId();
@@ -83,8 +79,6 @@ class CommandeWebTest {
     @DisplayName("US-18 : un visiteur anonyme est redirige vers la connexion")
     void anonymeRedirige() throws Exception {
         mvc.perform(get("/commandes/nouveau")).andExpect(status().is3xxRedirection());
-        mvc.perform(get("/commandes/produits").param("fournisseurId", atlasId.toString()))
-                .andExpect(status().is3xxRedirection());
     }
 
     @Test
@@ -101,19 +95,18 @@ class CommandeWebTest {
     }
 
     @Test
-    @DisplayName("US-18 : l'endpoint produit ne renvoie que les produits actifs du fournisseur")
+    @DisplayName("US-18 : le formulaire affiche les produits actifs du fournisseur choisi")
     @WithMockUser(roles = "GESTIONNAIRE")
     void produitsDuFournisseur() throws Exception {
-        mvc.perform(get("/commandes/produits").param("fournisseurId", atlasId.toString()))
+        mvc.perform(get("/commandes/nouveau").param("fournisseurId", atlasId.toString()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].reference").value("REF-001"))
-                .andExpect(jsonPath("$[1].reference").value("REF-002"));
-
-        mvc.perform(get("/commandes/produits").param("fournisseurId", novaId.toString()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id").value(ecranId));
+                .andExpect(view().name("commandes/formulaire"))
+                .andExpect(content().string(containsString("REF-001 - Clavier mecanique")))
+                .andExpect(content().string(containsString("REF-002 - Souris optique")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("REF-003 - Ecran 27 pouces"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("REF-004 - Casque audio"))));
     }
 
     @Test
