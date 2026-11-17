@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Nouvelle commande')}">
+    <title>Nouvelle commande - StockFlow</title>
+</head>
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('commandes')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> /
+                        <a th:href="@{/commandes}">Commandes</a> / Nouvelle commande
+                    </div>
+                    <h1 class="page-title">Nouvelle commande</h1>
+                    <p class="page-subtitle">
+                        Choisissez un fournisseur puis ajoutez les produits a commander.
+                        Le montant total est calcule automatiquement.
+                    </p>
+                </div>
+                <a class="btn btn-outline" th:href="@{/commandes}">Retour à la liste</a>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="card card-pad">
+                <form class="commande-form" th:action="@{/commandes/nouveau}" th:object="${form}"
+                      method="post" novalidate>
+
+                    <div class="form-grid">
+                        <div class="field">
+                            <label class="label" for="fournisseurId">Fournisseur<span class="req">*</span></label>
+                            <select class="select" id="fournisseurId" th:field="*{fournisseurId}"
+                                    th:classappend="${#fields.hasErrors('fournisseurId')} ? 'is-invalid'"
+                                    required>
+                                <option value="">Choisir un fournisseur</option>
+                                <option th:each="f : ${fournisseurs}" th:value="${f.id}" th:text="${f.nom}">
+                                    Fournisseur
+                                </option>
+                            </select>
+                            <p class="error-text" th:if="${#fields.hasErrors('fournisseurId')}"
+                               th:errors="*{fournisseurId}"></p>
+                            <p class="help">Le changement de fournisseur recharge la liste de ses produits.</p>
+                        </div>
+                    </div>
+
+                    <p class="error-text" th:if="${#fields.hasErrors('lignes')}" th:errors="*{lignes}"></p>
+
+                    <p class="help" th:if="${form.fournisseurId != null and #lists.isEmpty(produits)}">
+                        Aucun produit actif n'est associe a ce fournisseur. Ajoutez d'abord des produits pour ce fournisseur.
+                    </p>
+
+                    <div class="table-wrap" style="margin-top:16px">
+                        <table class="data">
+                            <thead>
+                            <tr>
+                                <th>Produit<span class="req">*</span></th>
+                                <th>Quantité<span class="req">*</span></th>
+                                <th>Prix unitaire (MAD)<span class="req">*</span></th>
+                                <th>Total ligne</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody id="corps-lignes">
+                            <tr class="ligne" th:each="ligne, stat : ${form.lignes}">
+                                <td>
+                                    <select class="input produit-select"
+                                            th:field="*{lignes[__${stat.index}__].produitId}"
+                                            th:attr="data-champ='produitId'"
+                                            th:classappend="${#fields.hasErrors('lignes[__${stat.index}__].produitId')} ? 'is-invalid'"
+                                            required>
+                                        <option value="">Choisir un produit</option>
+                                        <option th:each="p : ${produits}" th:value="${p.id}"
+                                                th:text="${p.reference + ' - ' + p.nom}"
+                                                th:attr="data-prix=${p.prix}"></option>
+                                    </select>
+                                    <p class="error-text"
+                                       th:if="${#fields.hasErrors('lignes[__${stat.index}__].produitId')}"
+                                       th:errors="*{lignes[__${stat.index}__].produitId}"></p>
+                                </td>
+                                <td>
+                                    <input class="input quantite-input" type="number" min="1" step="1"
+                                           th:field="*{lignes[__${stat.index}__].quantite}"
+                                           th:attr="data-champ='quantite'"
+                                           th:classappend="${#fields.hasErrors('lignes[__${stat.index}__].quantite')} ? 'is-invalid'"
+                                           placeholder="Ex. 5" required>
+                                    <p class="error-text"
+                                       th:if="${#fields.hasErrors('lignes[__${stat.index}__].quantite')}"
+                                       th:errors="*{lignes[__${stat.index}__].quantite}"></p>
+                                </td>
+                                <td>
+                                    <input class="input prix-input" type="number" min="0.01" step="0.01"
+                                           th:field="*{lignes[__${stat.index}__].prixUnitaire}"
+                                           th:attr="data-champ='prixUnitaire'"
+                                           th:classappend="${#fields.hasErrors('lignes[__${stat.index}__].prixUnitaire')} ? 'is-invalid'"
+                                           placeholder="Ex. 349.90" required>
+                                    <p class="error-text"
+                                       th:if="${#fields.hasErrors('lignes[__${stat.index}__].prixUnitaire')}"
+                                       th:errors="*{lignes[__${stat.index}__].prixUnitaire}"></p>
+                                </td>
+                                <td class="total-ligne small">0,00 MAD</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline supprimer-ligne">Retirer</button>
+                                </td>
+                            </tr>
+                            <tr class="ligne" id="ligne-modele" hidden>
+                                <td>
+                                    <select class="input produit-select" data-champ="produitId" required>
+                                        <option value="">Choisir un produit</option>
+                                        <option th:each="p : ${produits}" th:value="${p.id}"
+                                                th:text="${p.reference + ' - ' + p.nom}"
+                                                th:attr="data-prix=${p.prix}"></option>
+                                    </select>
+                                </td>
+                                <td><input class="input quantite-input" type="number" min="1" step="1"
+                                           data-champ="quantite" placeholder="Ex. 5" required></td>
+                                <td><input class="input prix-input" type="number" min="0.01" step="0.01"
+                                           data-champ="prixUnitaire" placeholder="Ex. 349.90" required></td>
+                                <td class="total-ligne small">0,00 MAD</td>
+                                <td><button type="button" class="btn btn-sm btn-outline supprimer-ligne">Retirer</button></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="flex gap-8" style="margin-top:12px;align-items:center">
+                        <button type="button" class="btn btn-subtle" id="ajouter-ligne">+ Ajouter une ligne</button>
+                        <span class="spacer"></span>
+                        <span class="small muted">Total commande :</span>
+                        <strong id="total-commande">0,00 MAD</strong>
+                    </div>
+
+                    <div class="form-actions">
+                        <a class="btn btn-subtle" th:href="@{/commandes}">Annuler</a>
+                        <button class="btn btn-primary" type="submit">Créer la commande</button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<script>
+    (function () {
+        const selectFournisseur = document.getElementById('fournisseurId');
+        const corps = document.getElementById('corps-lignes');
+        const modele = document.getElementById('ligne-modele');
+        const totalCommande = document.getElementById('total-commande');
+        const form = document.querySelector('form.commande-form');
+
+        function lignesVisibles() {
+            return Array.from(corps.querySelectorAll('tr.ligne:not(#ligne-modele)'));
+        }
+
+        function formatMontant(montant) {
+            return new Intl.NumberFormat('fr-MA', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(montant) + ' MAD';
+        }
+
+        function actualiserTotaux() {
+            let total = 0;
+            lignesVisibles().forEach(function (ligne) {
+                const quantite = parseFloat(ligne.querySelector('.quantite-input').value) || 0;
+                const prix = parseFloat(ligne.querySelector('.prix-input').value) || 0;
+                ligne.querySelector('.total-ligne').textContent = formatMontant(quantite * prix);
+                total += quantite * prix;
+            });
+            totalCommande.textContent = formatMontant(total);
+        }
+
+        function reindexer() {
+            const lignes = lignesVisibles();
+            lignes.forEach(function (ligne, index) {
+                ligne.querySelectorAll('[data-champ]').forEach(function (champ) {
+                    champ.name = 'lignes[' + index + '].' + champ.dataset.champ;
+                });
+                ligne.querySelector('.supprimer-ligne').disabled = lignes.length === 1;
+            });
+            actualiserTotaux();
+        }
+
+        selectFournisseur.addEventListener('change', function () {
+            const url = form.getAttribute('action');
+            const id = selectFournisseur.value;
+            window.location.href = id ? url + '?fournisseurId=' + encodeURIComponent(id) : url;
+        });
+
+        document.getElementById('ajouter-ligne').addEventListener('click', function () {
+            const ligne = modele.cloneNode(true);
+            ligne.removeAttribute('id');
+            ligne.hidden = false;
+            corps.appendChild(ligne);
+            reindexer();
+        });
+
+        corps.addEventListener('click', function (evenement) {
+            const bouton = evenement.target.closest('.supprimer-ligne');
+            if (bouton && lignesVisibles().length > 1) {
+                bouton.closest('tr').remove();
+                reindexer();
+            }
+        });
+
+        corps.addEventListener('change', function (evenement) {
+            if (evenement.target.classList.contains('produit-select')) {
+                const select = evenement.target;
+                const prix = select.closest('tr').querySelector('.prix-input');
+                const option = select.options[select.selectedIndex];
+                prix.value = option && option.dataset.prix ? Number(option.dataset.prix).toFixed(2) : '';
+            }
+            actualiserTotaux();
+        });
+
+        corps.addEventListener('input', actualiserTotaux);
+
+        form.addEventListener('submit', function () {
+            lignesVisibles().forEach(function (ligne) {
+                const produit = ligne.querySelector('.produit-select').value;
+                const quantite = ligne.querySelector('.quantite-input').value;
+                const prix = ligne.querySelector('.prix-input').value;
+                if (!produit && !quantite && !prix) {
+                    ligne.remove();
+                }
+            });
+            reindexer();
+        });
+
+        reindexer();
+    })();
+</script>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

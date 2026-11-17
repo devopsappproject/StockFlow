@@ -40,6 +40,7 @@ public class SecurityConfig {
                 .requestMatchers("/utilisateurs/**").hasRole("ADMINISTRATEUR")
                 // Consultation des produits : administrateurs et gestionnaires.
                 .requestMatchers("/produits/**").hasAnyRole("ADMINISTRATEUR", "GESTIONNAIRE")
+                .requestMatchers("/commandes/**").hasAnyRole("ADMINISTRATEUR", "GESTIONNAIRE")
                 .anyRequest().authenticated()
             )
             .formLogin(form -> form

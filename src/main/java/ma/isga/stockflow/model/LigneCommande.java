@@ -16,6 +16,10 @@ public class LigneCommande {
     @JoinColumn(name = "id_commande", nullable = false)
     private Commande commande;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_produit")
+    private Produit produit;
+
     @Column(nullable = false, length = 150)
     private String designation;
 
@@ -28,10 +32,21 @@ public class LigneCommande {
     protected LigneCommande() {
     }
 
+    public LigneCommande(Commande commande, Produit produit, int quantite, BigDecimal prixUnitaire) {
+        this.commande = commande;
+        this.produit = produit;
+        this.designation = produit.getNom();
+        this.quantite = quantite;
+        this.prixUnitaire = prixUnitaire;
+    }
+
     public Long getId() { return id; }
 
     public Commande getCommande() { return commande; }
     public void setCommande(Commande commande) { this.commande = commande; }
+
+    public Produit getProduit() { return produit; }
+    public void setProduit(Produit produit) { this.produit = produit; }
 
     public String getDesignation() { return designation; }
     public void setDesignation(String designation) { this.designation = designation; }

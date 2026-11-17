@@ -2,6 +2,7 @@ package ma.isga.stockflow.model;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +41,18 @@ public class Commande {
     @OrderBy("id ASC")
     private List<LigneCommande> lignes = new ArrayList<>();
 
-    protected Commande() {
+    public Commande() {
+    }
+
+    public void ajouterLigne(Produit produit, int quantite, BigDecimal prixUnitaire) {
+        lignes.add(new LigneCommande(this, produit, quantite, prixUnitaire));
+    }
+
+    public void recalculerMontant() {
+        this.montant = lignes.stream()
+                .map(LigneCommande::getTotalLigne)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     public Long getId() { return id; }
