@@ -1,7 +1,11 @@
 package ma.isga.stockflow.service;
 
+import ma.isga.stockflow.dto.ProduitForm;
+import ma.isga.stockflow.model.Fournisseur;
 import ma.isga.stockflow.model.Produit;
+import ma.isga.stockflow.repository.FournisseurRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -9,14 +13,15 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 
 /**
- * Consultation des produits : recherche, pagination et tri.
+ * Consultation et creation des produits (SAD-9, US-06).
  *
- * Toutes les operations sont en lecture seule. Le tri est restreint a une
- * liste blanche de colonnes pour eviter tout tri arbitraire (et toute erreur
- * de propriete non triable).
+ * La consultation est en lecture seule ; la creation porte @Transactional.
+ * Le tri est restreint a une liste blanche de colonnes pour eviter tout tri
+ * arbitraire (et toute erreur de propriete non triable).
  */
 @Service
 @Transactional(readOnly = true)
@@ -31,9 +36,11 @@ public class ProduitService {
     public static final int TAILLE_MAX = 100;
 
     private final ProduitRepository repository;
+    private final FournisseurRepository fournisseurs;
 
-    public ProduitService(ProduitRepository repository) {
+    public ProduitService(ProduitRepository repository, FournisseurRepository fournisseurs) {
         this.repository = repository;
+        this.fournisseurs = fournisseurs;
     }
 
     /**
@@ -63,5 +70,46 @@ public class ProduitService {
             resultat = repository.rechercher(terme, derniere);
         }
         return resultat;
+    }
+
+    /** Fournisseurs actifs proposes dans le formulaire d'ajout (US-06). */
+    @Transactional(readOnly = true)
+    public List<Fournisseur> fournisseursActifs() {
+        return fournisseurs.findByArchiveFalseOrderByNomAsc();
+    }
+
+    /**
+     * Cree un produit (US-06).
+     *
+     * La reference est unique sans tenir compte de la casse : le controle
+     * applicatif donne un message lisible et la contrainte d'unicite de la
+     * table protege contre une collision concurrente.
+     */
+    @Transactional
+    public Produit creer(ProduitForm form) {
+        String reference = form.getReference().trim();
+
+        if (repository.existsByReferenceIgnoreCase(reference)) {
+            throw new MetierException("La reference " + reference + " existe deja.");
+        }
+
+        Fournisseur fournisseur = fournisseurs.findById(form.getFournisseurId())
+                .filter(f -> !f.isArchive())
+                .orElseThrow(() -> new MetierException("Fournisseur introuvable ou archive."));
+
+        Produit produit = new Produit(
+                reference,
+                form.getNom().trim(),
+                form.getPrix(),
+                form.getStockActuel(),
+                form.getSeuil(),
+                fournisseur);
+        produit.setDescription(form.getDescription());
+
+        try {
+            return repository.saveAndFlush(produit);
+        } catch (DataIntegrityViolationException e) {
+            throw new MetierException("La reference " + reference + " existe deja.");
+        }
     }
 }

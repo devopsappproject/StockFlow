@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Produit')}">
+    <title>Produit - StockFlow</title>
+</head>
+
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('produits')}"></aside>
+
+    <main class="app-main">
+        <div class="page" style="max-width:720px">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> /
+                        <a th:href="@{/produits}">Produits</a>
+                    </div>
+                    <h1 class="page-title" th:text="${form.estCreation()} ? 'Nouveau produit' : 'Modifier le produit'">
+                        Nouveau produit
+                    </h1>
+                    <p class="page-subtitle">
+                        Renseignez les informations du produit et son fournisseur.
+                        La reference doit etre unique.
+                    </p>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="card card-pad">
+                <form th:action="@{/produits/nouveau}" th:object="${form}" method="post" novalidate>
+
+                    <div class="form-grid">
+
+                        <div class="field">
+                            <label class="label" for="reference">Reference<span class="req">*</span></label>
+                            <input class="input" type="text" id="reference" th:field="*{reference}"
+                                   th:classappend="${#fields.hasErrors('reference')} ? 'is-invalid'"
+                                   maxlength="50" placeholder="Ex. REF-009" required autofocus>
+                            <p class="error-text" th:if="${#fields.hasErrors('reference')}"
+                               th:errors="*{reference}"></p>
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="nom">Nom<span class="req">*</span></label>
+                            <input class="input" type="text" id="nom" th:field="*{nom}"
+                                   th:classappend="${#fields.hasErrors('nom')} ? 'is-invalid'"
+                                   maxlength="150" placeholder="Ex. Clavier mecanique" required>
+                            <p class="error-text" th:if="${#fields.hasErrors('nom')}"
+                               th:errors="*{nom}"></p>
+                        </div>
+
+                        <div class="field span-2">
+                            <label class="label" for="description">Description</label>
+                            <textarea class="input" id="description" th:field="*{description}"
+                                      th:classappend="${#fields.hasErrors('description')} ? 'is-invalid'"
+                                      maxlength="1000" rows="3" style="height:auto;padding:12px"
+                                      placeholder="Caracteristiques, usage, remarques..."></textarea>
+                            <p class="error-text" th:if="${#fields.hasErrors('description')}"
+                               th:errors="*{description}"></p>
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="prix">Prix (MAD)<span class="req">*</span></label>
+                            <input class="input" type="number" step="0.01" min="0.01" id="prix"
+                                   th:field="*{prix}"
+                                   th:classappend="${#fields.hasErrors('prix')} ? 'is-invalid'"
+                                   placeholder="Ex. 349.90" required>
+                            <p class="error-text" th:if="${#fields.hasErrors('prix')}"
+                               th:errors="*{prix}"></p>
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="stockActuel">Quantite initiale<span class="req">*</span></label>
+                            <input class="input" type="number" min="0" step="1" id="stockActuel"
+                                   th:field="*{stockActuel}"
+                                   th:classappend="${#fields.hasErrors('stockActuel')} ? 'is-invalid'"
+                                   placeholder="Ex. 42" required>
+                            <p class="error-text" th:if="${#fields.hasErrors('stockActuel')}"
+                               th:errors="*{stockActuel}"></p>
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="seuil">Seuil d'alerte<span class="req">*</span></label>
+                            <input class="input" type="number" min="0" step="1" id="seuil"
+                                   th:field="*{seuil}"
+                                   th:classappend="${#fields.hasErrors('seuil')} ? 'is-invalid'"
+                                   placeholder="Ex. 10" required>
+                            <p class="error-text" th:if="${#fields.hasErrors('seuil')}"
+                               th:errors="*{seuil}"></p>
+                            <p class="help">Une alerte est declenchee des que le stock atteint ce seuil.</p>
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="fournisseurId">Fournisseur<span class="req">*</span></label>
+                            <select class="select" id="fournisseurId" th:field="*{fournisseurId}"
+                                    th:classappend="${#fields.hasErrors('fournisseurId')} ? 'is-invalid'"
+                                    required>
+                                <option value="">Choisir un fournisseur</option>
+                                <option th:each="f : ${fournisseurs}"
+                                        th:value="${f.id}"
+                                        th:text="${f.nom}">Fournisseur</option>
+                            </select>
+                            <p class="error-text" th:if="${#fields.hasErrors('fournisseurId')}"
+                               th:errors="*{fournisseurId}"></p>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <a class="btn btn-subtle" th:href="@{/produits}">Annuler</a>
+                        <button class="btn btn-primary" type="submit">Creer le produit</button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

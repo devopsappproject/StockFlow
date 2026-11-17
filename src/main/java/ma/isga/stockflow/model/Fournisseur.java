@@ -2,6 +2,7 @@ package ma.isga.stockflow.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 public class Fournisseur {
@@ -76,5 +77,21 @@ public class Fournisseur {
 
     public void setAdresse(String value) {
         adresse = value == null ? null : value.trim();
+    }
+
+    /**
+     * Un fournisseur archive reste dans l'historique mais n'est plus propose.
+     * Le defaut SQL permet d'ajouter la colonne a une table deja peuplee
+     * (ddl-auto=update) sans laisser de valeurs NULL aux anciennes lignes.
+     */
+    @ColumnDefault("false")
+    private boolean archive = false;
+
+    public boolean isArchive() {
+        return archive;
+    }
+
+    public void setArchive(boolean value) {
+        archive = value;
     }
 }

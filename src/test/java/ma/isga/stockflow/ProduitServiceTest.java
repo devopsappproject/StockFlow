@@ -1,9 +1,11 @@
 package ma.isga.stockflow;
 
+import ma.isga.stockflow.dto.ProduitForm;
 import ma.isga.stockflow.model.Fournisseur;
 import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.repository.FournisseurRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
+import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.ProduitService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Tests des regles de consultation des produits : recherche (nom / reference /
@@ -57,6 +60,17 @@ class ProduitServiceTest {
                           int stock, int seuil, Fournisseur fournisseur) {
         Produit p = new Produit(reference, nom, new BigDecimal(prix), stock, seuil, fournisseur);
         return produits.save(p);
+    }
+
+    private ProduitForm formulaire(String reference, Long fournisseurId) {
+        ProduitForm f = new ProduitForm();
+        f.setReference(reference);
+        f.setNom("Nouveau produit");
+        f.setPrix(new BigDecimal("129.00"));
+        f.setStockActuel(5);
+        f.setSeuil(2);
+        f.setFournisseurId(fournisseurId);
+        return f;
     }
 
     // ---------- Recherche ----------
@@ -169,5 +183,75 @@ class ProduitServiceTest {
                 .containsExactly("REF-002", "REF-004");
 
         assertThat(page.getContent().get(0).estSousSeuil()).isFalse(); // REF-001
+    }
+
+    // ---------- Creation (US-06) ----------
+
+    @Test
+    @DisplayName("La creation enregistre un produit avec ses informations")
+    void creationProduit() {
+        ProduitForm f = formulaire("REF-100", atlas.getId());
+        f.setDescription("Description du produit");
+
+        Produit cree = service.creer(f);
+
+        assertThat(cree.getId()).isNotNull();
+        assertThat(cree.getReference()).isEqualTo("REF-100");
+        assertThat(cree.getNom()).isEqualTo("Nouveau produit");
+        assertThat(cree.getDescription()).isEqualTo("Description du produit");
+        assertThat(cree.getPrix()).isEqualByComparingTo("129.00");
+        assertThat(cree.getStockActuel()).isEqualTo(5);
+        assertThat(cree.getSeuil()).isEqualTo(2);
+        assertThat(cree.getFournisseur()).isEqualTo(atlas);
+        assertThat(cree.isArchive()).isFalse();
+        assertThat(produits.findById(cree.getId())).isPresent();
+    }
+
+    @Test
+    @DisplayName("Une reference deja utilisee est refusee, meme avec une autre casse")
+    void referenceDupliquee() {
+        ProduitForm f = formulaire("ref-001", atlas.getId());
+
+        assertThatThrownBy(() -> service.creer(f))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("existe deja");
+        assertThat(produits.count()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Un fournisseur archive ne peut pas etre utilise")
+    void fournisseurArchiveRefuse() {
+        Fournisseur ancien = fournisseur("Ancien Fournisseur");
+        ancien.setArchive(true);
+        fournisseurs.save(ancien);
+        ProduitForm f = formulaire("REF-200", ancien.getId());
+
+        assertThatThrownBy(() -> service.creer(f))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("archive");
+        assertThat(produits.count()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Un fournisseur introuvable est refuse")
+    void fournisseurIntrouvableRefuse() {
+        ProduitForm f = formulaire("REF-201", 999_999L);
+
+        assertThatThrownBy(() -> service.creer(f))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("Fournisseur introuvable");
+        assertThat(produits.count()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Seuls les fournisseurs actifs sont proposes, tries par nom")
+    void fournisseursActifs() {
+        Fournisseur ancien = fournisseur("Ancien Fournisseur");
+        ancien.setArchive(true);
+        fournisseurs.save(ancien);
+
+        assertThat(service.fournisseursActifs())
+                .extracting(Fournisseur::getNom)
+                .containsExactly("Atlas Fournitures", "Nova Distribution");
     }
 }
