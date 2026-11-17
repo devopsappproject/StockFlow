@@ -20,6 +20,8 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasProperty;
+import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -44,6 +47,7 @@ class ProduitWebTest {
     @Autowired private FournisseurRepository fournisseurs;
 
     private Long atlasId;
+    private Long premierProduitId;
 
     @BeforeEach
     void initialiser() {
@@ -56,13 +60,16 @@ class ProduitWebTest {
         atlasId = fournisseurs.save(atlas).getId();
 
         for (int i = 1; i <= 25; i++) {
-            produits.save(new Produit(
+            Produit p = produits.save(new Produit(
                     "REF-%03d".formatted(i),
                     "Produit %02d".formatted(i),
                     new BigDecimal("100.00"),
                     i,
                     10,
                     atlas));
+            if (i == 1) {
+                premierProduitId = p.getId();
+            }
         }
     }
 
@@ -243,5 +250,185 @@ class ProduitWebTest {
                 .andExpect(redirectedUrl("/login?expiree"));
         assertThat(produits.count()).isEqualTo(25);
         assertThat(produits.existsByReferenceIgnoreCase("REF-999")).isFalse();
+    }
+
+    // ---------- Modification d'un produit (US-07) ----------
+
+    @Test
+    @DisplayName("La liste propose un lien de modification pour chaque produit")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void lienModifierDansLaListe() throws Exception {
+        mvc.perform(get("/produits"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "/produits/" + premierProduitId + "/modifier")))
+                .andExpect(content().string(containsString("Modifier")));
+    }
+
+    @Test
+    @DisplayName("Le formulaire de modification est pre-rempli et verrouille reference et stock")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void formulaireModificationPreRempli() throws Exception {
+        mvc.perform(get("/produits/{id}/modifier", premierProduitId))
+                .andExpect(status().isOk())
+                .andExpect(view().name("produits/formulaire"))
+                .andExpect(model().attributeExists("form", "fournisseurs"))
+                .andExpect(model().attribute("form", hasProperty("reference", is("REF-001"))))
+                .andExpect(model().attribute("form", hasProperty("stockActuel", is(1))))
+                .andExpect(content().string(containsString("Modifier le produit")))
+                .andExpect(content().string(containsString(
+                        "La reference et la quantite en stock ne se modifient pas ici.")))
+                .andExpect(content().string(containsString("Quantite en stock")))
+                .andExpect(content().string(containsString(
+                        "Modifiable uniquement via un mouvement de stock.")))
+                .andExpect(content().string(containsString("Enregistrer")))
+                .andExpect(content().string(containsString("readonly")))
+                .andExpect(content().string(containsString(
+                        "/produits/" + premierProduitId + "/modifier")));
+    }
+
+    @Test
+    @DisplayName("Un produit inexistant en modification est signale puis redirige")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void produitInexistantRedirige() throws Exception {
+        mvc.perform(get("/produits/{id}/modifier", 999_999L))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/produits"))
+                .andExpect(flash().attribute("messageErreur",
+                        containsString("Produit introuvable")));
+    }
+
+    @Test
+    @DisplayName("Une modification valide met a jour le produit avec un message de confirmation")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void modificationValide() throws Exception {
+        mvc.perform(post("/produits/{id}/modifier", premierProduitId).with(csrf())
+                        .param("reference", "REF-001")
+                        .param("nom", " Produit modifie ")
+                        .param("description", "Nouvelle description")
+                        .param("prix", "199.50")
+                        .param("stockActuel", "1")
+                        .param("seuil", "3")
+                        .param("fournisseurId", atlasId.toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/produits"))
+                .andExpect(flash().attribute("messageSucces",
+                        containsString("REF-001 mis a jour.")));
+
+        Produit modifie = produits.findById(premierProduitId).orElseThrow();
+        assertThat(modifie.getReference()).isEqualTo("REF-001");
+        assertThat(modifie.getNom()).isEqualTo("Produit modifie");
+        assertThat(modifie.getDescription()).isEqualTo("Nouvelle description");
+        assertThat(modifie.getPrix()).isEqualByComparingTo("199.50");
+        assertThat(modifie.getSeuil()).isEqualTo(3);
+        assertThat(modifie.getStockActuel()).isEqualTo(1);
+        assertThat(modifie.getFournisseur().getId()).isEqualTo(atlasId);
+    }
+
+    @Test
+    @DisplayName("Une reference et un stock falsifies ne sont jamais enregistres")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void modificationIgnoreChampsFalsifies() throws Exception {
+        mvc.perform(post("/produits/{id}/modifier", premierProduitId).with(csrf())
+                        .param("reference", "REF-PIRATE")
+                        .param("nom", "Produit modifie")
+                        .param("prix", "150.00")
+                        .param("stockActuel", "9999")
+                        .param("seuil", "2")
+                        .param("fournisseurId", atlasId.toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/produits"));
+
+        Produit modifie = produits.findById(premierProduitId).orElseThrow();
+        assertThat(modifie.getReference()).isEqualTo("REF-001");
+        assertThat(modifie.getStockActuel()).isEqualTo(1);
+        assertThat(produits.existsByReferenceIgnoreCase("REF-PIRATE")).isFalse();
+    }
+
+    @Test
+    @DisplayName("Un prix invalide en modification reaffiche le formulaire avec l'erreur")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void modificationPrixInvalide() throws Exception {
+        mvc.perform(post("/produits/{id}/modifier", premierProduitId).with(csrf())
+                        .param("reference", "REF-001")
+                        .param("nom", "Produit invalide")
+                        .param("prix", "0")
+                        .param("stockActuel", "1")
+                        .param("seuil", "2")
+                        .param("fournisseurId", atlasId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("produits/formulaire"))
+                .andExpect(model().attributeHasFieldErrors("form", "prix"))
+                .andExpect(content().string(containsString("Le prix doit etre strictement positif.")))
+                .andExpect(content().string(containsString("Modifier le produit")));
+
+        assertThat(produits.findById(premierProduitId).orElseThrow().getPrix())
+                .isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    @DisplayName("Un seuil negatif et un fournisseur absent sont refuses en modification")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void modificationSeuilEtFournisseurInvalides() throws Exception {
+        mvc.perform(post("/produits/{id}/modifier", premierProduitId).with(csrf())
+                        .param("reference", "REF-001")
+                        .param("nom", "Produit invalide")
+                        .param("prix", "100.00")
+                        .param("stockActuel", "1")
+                        .param("seuil", "-1"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("produits/formulaire"))
+                .andExpect(model().attributeHasFieldErrors("form", "seuil", "fournisseurId"));
+    }
+
+    @Test
+    @DisplayName("Changer vers un fournisseur archive est refuse en modification")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void modificationFournisseurArchiveRefusee() throws Exception {
+        Fournisseur ancien = new Fournisseur();
+        ancien.setNom("Ancien Fournisseur");
+        ancien.setEmail("ancien@stockflow.ma");
+        ancien.setArchive(true);
+        Long ancienId = fournisseurs.save(ancien).getId();
+
+        mvc.perform(post("/produits/{id}/modifier", premierProduitId).with(csrf())
+                        .param("reference", "REF-001")
+                        .param("nom", "Produit modifie")
+                        .param("prix", "100.00")
+                        .param("stockActuel", "1")
+                        .param("seuil", "2")
+                        .param("fournisseurId", ancienId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("produits/formulaire"))
+                .andExpect(model().attribute("messageErreur", containsString("archive")));
+
+        assertThat(produits.findById(premierProduitId).orElseThrow().getFournisseur().getId())
+                .isEqualTo(atlasId);
+    }
+
+    @Test
+    @DisplayName("Une modification sans jeton CSRF est rejetee")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void modificationCsrfRequise() throws Exception {
+        mvc.perform(post("/produits/{id}/modifier", premierProduitId)
+                        .param("reference", "REF-001")
+                        .param("nom", "Sans csrf")
+                        .param("prix", "10.00")
+                        .param("stockActuel", "1")
+                        .param("seuil", "0")
+                        .param("fournisseurId", atlasId.toString()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?expiree"));
+
+        assertThat(produits.findById(premierProduitId).orElseThrow().getNom())
+                .isEqualTo("Produit 01");
+    }
+
+    @Test
+    @DisplayName("Un visiteur anonyme ne peut pas ouvrir le formulaire de modification")
+    void modificationAnonymeRedirige() throws Exception {
+        mvc.perform(get("/produits/{id}/modifier", premierProduitId))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
     }
 }

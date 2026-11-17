@@ -29,6 +29,15 @@ public interface ProduitRepository extends JpaRepository<Produit, Long> {
     /** Unicite de la reference, sans tenir compte de la casse (US-06). */
     boolean existsByReferenceIgnoreCase(String reference);
 
+    /**
+     * Charge un produit avec son fournisseur. Open-in-view etant desactive,
+     * le formulaire de modification a besoin du fournisseur des la requete
+     * (US-07).
+     */
+    @EntityGraph(attributePaths = "fournisseur")
+    @Query("select p from Produit p where p.id = :id")
+    Optional<Produit> findWithFournisseurById(@Param("id") Long id);
+
 
     /**
      * Recherche paginee par nom, reference ou fournisseur.

@@ -14,14 +14,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * Consultation et creation des produits (SAD-9, US-06).
+ * Consultation, creation et modification des produits (SAD-9, US-06, US-07).
  *
- * La consultation est en lecture seule ; la creation porte @Transactional.
- * Le tri est restreint a une liste blanche de colonnes pour eviter tout tri
- * arbitraire (et toute erreur de propriete non triable).
+ * La consultation est en lecture seule ; la creation et la modification
+ * portent @Transactional. Le tri est restreint a une liste blanche de colonnes
+ * pour eviter tout tri arbitraire (et toute erreur de propriete non triable).
  */
 @Service
 @Transactional(readOnly = true)
@@ -72,10 +73,17 @@ public class ProduitService {
         return resultat;
     }
 
-    /** Fournisseurs actifs proposes dans le formulaire d'ajout (US-06). */
+    /** Fournisseurs actifs proposes dans les formulaires (US-06, US-07). */
     @Transactional(readOnly = true)
     public List<Fournisseur> fournisseursActifs() {
         return fournisseurs.findByArchiveFalseOrderByNomAsc();
+    }
+
+    /** Charge un produit (avec son fournisseur) ou leve une erreur metier lisible. */
+    @Transactional(readOnly = true)
+    public Produit parId(Long id) {
+        return repository.findWithFournisseurById(id)
+                .orElseThrow(() -> new MetierException("Produit introuvable."));
     }
 
     /**
@@ -111,5 +119,44 @@ public class ProduitService {
         } catch (DataIntegrityViolationException e) {
             throw new MetierException("La reference " + reference + " existe deja.");
         }
+    }
+
+    /**
+     * Modifie un produit (US-07).
+     *
+     * Seuls nom, description, prix, seuil et fournisseur sont mis a jour.
+     * La reference et le stockActuel sont deliberement ignores : le readonly
+     * HTML n'est qu'un confort et un client peut falsifier la requete, les
+     * valeurs de la base font donc foi. Le stock n'evolue que par mouvement
+     * de stock.
+     *
+     * Le fournisseur n'est revalide (existant, non archive) que s'il change :
+     * un produit dont le fournisseur a ete archive entre-temps reste modifiable
+     * tant qu'on ne lui en substitue pas un autre.
+     */
+    @Transactional
+    public Produit modifier(Long id, ProduitForm form) {
+        Produit produit = parId(id);
+
+        Fournisseur fournisseur = produit.getFournisseur();
+        Long fournisseurActuel = fournisseur == null ? null : fournisseur.getId();
+        if (!Objects.equals(fournisseurActuel, form.getFournisseurId())) {
+            if (form.getFournisseurId() == null) {
+                throw new MetierException("Le fournisseur est obligatoire.");
+            }
+            fournisseur = fournisseurs.findById(form.getFournisseurId())
+                    .filter(f -> !f.isArchive())
+                    .orElseThrow(() -> new MetierException("Fournisseur introuvable ou archive."));
+        }
+
+        String description = form.getDescription();
+        produit.setNom(form.getNom().trim());
+        produit.setDescription(description == null || description.isBlank() ? null : description.trim());
+        produit.setPrix(form.getPrix());
+        produit.setSeuil(form.getSeuil());
+        produit.setFournisseur(fournisseur);
+        // Ni reference ni stockActuel : voir le Javadoc de la methode.
+
+        return repository.saveAndFlush(produit);
     }
 }

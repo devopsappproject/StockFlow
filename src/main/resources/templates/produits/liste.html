@@ -107,6 +107,7 @@
                             </a>
                         </th>
                         <th>Etat</th>
+                        <th>Actions</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -140,10 +141,15 @@
                                 <span class="dot"></span>Disponible
                             </span>
                         </td>
+
+                        <td class="actions">
+                            <a class="btn btn-sm btn-outline"
+                               th:href="@{/produits/{id}/modifier(id=${p.id})}">Modifier</a>
+                        </td>
                     </tr>
 
                     <tr th:if="${#lists.isEmpty(produits)}">
-                        <td colspan="7">
+                        <td colspan="8">
                             <div class="empty">
                                 <div class="empty-icon">
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none"

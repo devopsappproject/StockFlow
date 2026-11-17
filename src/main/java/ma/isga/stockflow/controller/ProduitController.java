@@ -12,6 +12,7 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -89,6 +90,56 @@ public class ProduitController {
             Produit cree = service.creer(form);
             redirect.addFlashAttribute("messageSucces",
                     "Produit " + cree.getReference() + " cree avec succes.");
+            return "redirect:/produits";
+        } catch (MetierException e) {
+            model.addAttribute("messageErreur", e.getMessage());
+            return "produits/formulaire";
+        }
+    }
+
+    // ---------- Modification (US-07) ----------
+
+    @GetMapping("/{id}/modifier")
+    public String formulaireModification(@PathVariable Long id,
+                                         Model model,
+                                         RedirectAttributes redirect) {
+        try {
+            model.addAttribute("pageActive", "produits");
+            model.addAttribute("form", ProduitForm.depuis(service.parId(id)));
+            model.addAttribute("fournisseurs", service.fournisseursActifs());
+            return "produits/formulaire";
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+            return "redirect:/produits";
+        }
+    }
+
+    @PostMapping("/{id}/modifier")
+    public String modifier(@PathVariable Long id,
+                           @Valid @ModelAttribute("form") ProduitForm form,
+                           BindingResult binding,
+                           Model model,
+                           RedirectAttributes redirect) {
+
+        model.addAttribute("pageActive", "produits");
+        // Le select doit rester alimente, y compris quand la validation echoue.
+        model.addAttribute("fournisseurs", service.fournisseursActifs());
+        form.setId(id);
+
+        try {
+            // La reference et le stock sont recharges de la base : le formulaire
+            // reaffiche toujours les vraies valeurs, meme apres une tentative de
+            // falsification ou une erreur de validation.
+            Produit existant = service.parId(id);
+            form.setReference(existant.getReference());
+            form.setStockActuel(existant.getStockActuel());
+
+            if (binding.hasErrors()) {
+                return "produits/formulaire";
+            }
+            Produit modifie = service.modifier(id, form);
+            redirect.addFlashAttribute("messageSucces",
+                    "Produit " + modifie.getReference() + " mis a jour.");
             return "redirect:/produits";
         } catch (MetierException e) {
             model.addAttribute("messageErreur", e.getMessage());
