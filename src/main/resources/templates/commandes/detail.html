@@ -62,7 +62,7 @@
                 <table class="data">
                     <thead>
                     <tr>
-                        <th>Désignation</th>
+                        <th>Produit</th>
                         <th>Quantité</th>
                         <th>Prix unitaire</th>
                         <th>Total ligne</th>
@@ -70,7 +70,10 @@
                     </thead>
                     <tbody>
                     <tr th:each="l : ${commande.lignes}">
-                        <td th:text="${l.designation}">Article</td>
+                        <td>
+                            <strong th:text="${l.produit != null ? l.produit.reference : '-'}">REF-001</strong>
+                            <span class="small muted" th:text="${l.designation}">Article</span>
+                        </td>
                         <td th:text="${l.quantite}">1</td>
                         <td th:text="${#numbers.formatDecimal(l.prixUnitaire, 1, 'POINT', 2, 'COMMA')} + ' MAD'">0,00</td>
                         <td th:text="${#numbers.formatDecimal(l.totalLigne, 1, 'POINT', 2, 'COMMA')} + ' MAD'">0,00</td>

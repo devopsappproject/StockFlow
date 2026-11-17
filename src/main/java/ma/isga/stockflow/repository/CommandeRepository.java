@@ -16,6 +16,8 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
 
     List<Commande> findByFournisseurIdOrderByIdDesc(Long fournisseurId);
 
+    boolean existsByNumero(String numero);
+
     @EntityGraph(attributePaths = "fournisseur")
     @Query("""
             select c from Commande c
@@ -30,6 +32,6 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
                            @Param("fin") LocalDate fin,
                            Sort sort);
 
-    @EntityGraph(attributePaths = {"fournisseur", "lignes"})
+    @EntityGraph(attributePaths = {"fournisseur", "lignes", "lignes.produit"})
     Optional<Commande> findDetailById(Long id);
 }

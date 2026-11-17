@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+import java.util.Optional;
+
 /**
  * Acces aux donnees des produits.
  *
@@ -17,7 +20,11 @@ import org.springframework.data.repository.query.Param;
  * eviter le probleme N+1 a l'affichage.
  */
 public interface ProduitRepository extends JpaRepository<Produit, Long> {
-    java.util.List<Produit> findByFournisseurIdOrderByNomAsc(Long fournisseurId);
+    List<Produit> findByFournisseurIdOrderByNomAsc(Long fournisseurId);
+
+    List<Produit> findByFournisseurIdAndArchiveFalseOrderByNomAsc(Long fournisseurId);
+
+    Optional<Produit> findByIdAndFournisseurIdAndArchiveFalse(Long id, Long fournisseurId);
 
     /** Unicite de la reference, sans tenir compte de la casse (US-06). */
     boolean existsByReferenceIgnoreCase(String reference);

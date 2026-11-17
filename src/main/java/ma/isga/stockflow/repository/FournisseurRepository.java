@@ -10,6 +10,6 @@ import java.util.List;
 public interface FournisseurRepository extends JpaRepository<Fournisseur, Long> {
     List<Fournisseur> findByNomContainingIgnoreCase(String nom, Sort tri);
 
-    /** Fournisseurs actifs proposes dans le formulaire de creation d'un produit. */
+    /** Fournisseurs actifs proposes dans les formulaires de produits et de commandes. */
     List<Fournisseur> findByArchiveFalseOrderByNomAsc();
 }
