@@ -19,6 +19,9 @@ import org.springframework.data.repository.query.Param;
 public interface ProduitRepository extends JpaRepository<Produit, Long> {
     java.util.List<Produit> findByFournisseurIdOrderByNomAsc(Long fournisseurId);
 
+    /** Unicite de la reference, sans tenir compte de la casse (US-06). */
+    boolean existsByReferenceIgnoreCase(String reference);
+
 
     /**
      * Recherche paginee par nom, reference ou fournisseur.

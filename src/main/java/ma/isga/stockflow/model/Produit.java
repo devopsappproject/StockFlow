@@ -1,6 +1,7 @@
 package ma.isga.stockflow.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
 
@@ -36,6 +37,10 @@ public class Produit {
     @Column(nullable = false, length = 150)
     private String nom;
 
+    /** Description facultative, saisie dans le formulaire d'ajout (US-06). */
+    @Column(length = 1000)
+    private String description;
+
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal prix;
 
@@ -45,6 +50,13 @@ public class Produit {
     /** Seuil a partir duquel le produit doit etre reapprovisionne. */
     @Column(nullable = false)
     private int seuil;
+
+    /**
+     * Un produit archive reste dans l'historique mais n'est plus actif.
+     * Le defaut SQL permet d'ajouter la colonne a une table deja peuplee.
+     */
+    @ColumnDefault("false")
+    private boolean archive = false;
 
     /**
      * Fournisseur du produit. Facultatif : un produit peut exister sans
@@ -91,6 +103,9 @@ public class Produit {
     public String getNom() { return nom; }
     public void setNom(String nom) { this.nom = nom; }
 
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
     public BigDecimal getPrix() { return prix; }
     public void setPrix(BigDecimal prix) { this.prix = prix; }
 
@@ -99,6 +114,9 @@ public class Produit {
 
     public int getSeuil() { return seuil; }
     public void setSeuil(int seuil) { this.seuil = seuil; }
+
+    public boolean isArchive() { return archive; }
+    public void setArchive(boolean archive) { this.archive = archive; }
 
     public Fournisseur getFournisseur() { return fournisseur; }
     public void setFournisseur(Fournisseur fournisseur) { this.fournisseur = fournisseur; }

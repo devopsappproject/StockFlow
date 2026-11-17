@@ -1,14 +1,21 @@
 package ma.isga.stockflow.controller;
 
+import jakarta.validation.Valid;
+import ma.isga.stockflow.dto.ProduitForm;
 import ma.isga.stockflow.model.Produit;
+import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.ProduitService;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 import java.util.stream.IntStream;
@@ -53,6 +60,40 @@ public class ProduitController {
         model.addAttribute("numerosPage", numerosDePage(pageProduits));
 
         return "produits/liste";
+    }
+
+    // ---------- Creation (US-06) ----------
+
+    @GetMapping("/nouveau")
+    public String formulaireCreation(Model model) {
+        model.addAttribute("pageActive", "produits");
+        model.addAttribute("form", new ProduitForm());
+        model.addAttribute("fournisseurs", service.fournisseursActifs());
+        return "produits/formulaire";
+    }
+
+    @PostMapping("/nouveau")
+    public String creer(@Valid @ModelAttribute("form") ProduitForm form,
+                        BindingResult binding,
+                        Model model,
+                        RedirectAttributes redirect) {
+
+        model.addAttribute("pageActive", "produits");
+        // Le select doit rester alimente, y compris quand la validation echoue.
+        model.addAttribute("fournisseurs", service.fournisseursActifs());
+
+        if (binding.hasErrors()) {
+            return "produits/formulaire";
+        }
+        try {
+            Produit cree = service.creer(form);
+            redirect.addFlashAttribute("messageSucces",
+                    "Produit " + cree.getReference() + " cree avec succes.");
+            return "redirect:/produits";
+        } catch (MetierException e) {
+            model.addAttribute("messageErreur", e.getMessage());
+            return "produits/formulaire";
+        }
     }
 
     /** Fenetre de numeros de page autour de la page courante (evite d'en afficher des milliers). */
