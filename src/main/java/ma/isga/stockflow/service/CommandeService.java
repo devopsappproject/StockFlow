@@ -177,6 +177,16 @@ public class CommandeService {
         return commandes.saveAndFlush(commande);
     }
 
+    @Transactional
+    public Commande valider(Long id) {
+        Commande commande = detail(id);
+        if (!commande.estModifiable()) {
+            throw new MetierException("Seule une commande en attente peut etre validee.");
+        }
+        commande.setStatut(StatutCommande.VALIDEE);
+        return commandes.saveAndFlush(commande);
+    }
+
     private Produit produitProposable(Long produitId, Long fournisseurId, Produit produitInitial) {
         if (produitId == null) {
             throw new MetierException(PRODUIT_NON_PROPOSABLE);

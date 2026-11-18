@@ -314,4 +314,34 @@ class CommandeServiceTest {
                 ligneModifiable(cree.getLignes().get(0).getId(), clavier.getId(), 3, "349.90")));
         assertThat(modifiee.getMontant()).isEqualByComparingTo("1049.70");
     }
+
+    @Test
+    @DisplayName("US-20 : valider une commande en attente passe son statut a VALIDEE")
+    void validationCommandeEnAttente() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+
+        Commande validee = service.valider(cree.getId());
+
+        assertThat(validee.getStatut()).isEqualTo(StatutCommande.VALIDEE);
+        assertThat(commandeRechargee(cree.getId()).getStatut()).isEqualTo(StatutCommande.VALIDEE);
+    }
+
+    @Test
+    @DisplayName("US-20 : une commande validee n'est plus modifiable")
+    void commandeValideeNonModifiable() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+        service.valider(cree.getId());
+
+        assertThatThrownBy(() -> service.modifier(cree.getId(), formulaire(atlas.getId(),
+                ligneModifiable(cree.getLignes().get(0).getId(), clavier.getId(), 5, "349.90"))))
+                .isInstanceOf(MetierException.class)
+                .hasMessage(CommandeService.MESSAGE_NON_MODIFIABLE);
+        assertThatThrownBy(() -> service.valider(cree.getId()))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("en attente");
+        assertThat(commandeRechargee(cree.getId()).getStatut()).isEqualTo(StatutCommande.VALIDEE);
+        assertThat(commandeRechargee(cree.getId()).getMontant()).isEqualByComparingTo("349.90");
+    }
 }
