@@ -1,0 +1,26 @@
+﻿<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Erreur')}">
+    <title>Erreur - StockFlow</title>
+</head>
+<body>
+<div class="app-shell">
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('')}"></aside>
+    <main class="app-main">
+        <div class="page">
+            <div class="card card-pad" style="max-width:680px;margin:40px auto">
+                <h1 class="page-title">Une erreur est survenue</h1>
+                <p class="page-subtitle">La page demandée n'a pas pu être affichée.</p>
+                <p th:if="${status}" class="small muted">Code : <span th:text="${status}">500</span></p>
+                <p th:if="${error}" class="small muted" th:text="${error}"></p>
+                <div style="margin-top:16px">
+                    <a class="btn btn-primary" th:href="@{/}">Retour au tableau de bord</a>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

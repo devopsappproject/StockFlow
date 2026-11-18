@@ -2,7 +2,7 @@ package ma.isga.stockflow.model;
 
 public enum StatutCommande {
     EN_ATTENTE("En attente"),
-    CONFIRMEE("Confirmée"),
+    VALIDEE("Validée"),
     LIVREE("Livrée"),
     ANNULEE("Annulée");
 

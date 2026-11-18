@@ -53,7 +53,7 @@
                             <span class="badge"
                                   th:classappend="${commande.statut.name() == 'LIVREE'} ? 'badge-green' :
                                                   (${commande.statut.name() == 'ANNULEE'} ? 'badge-red' :
-                                                  (${commande.statut.name() == 'CONFIRMEE'} ? 'badge-blue' : 'badge-amber'))">
+                                                  (${commande.statut.name() == 'VALIDEE'} ? 'badge-blue' : 'badge-amber'))">
                                 <span class="dot"></span>
                                 <span th:text="${commande.statut.libelle}">Statut</span>
                             </span>
