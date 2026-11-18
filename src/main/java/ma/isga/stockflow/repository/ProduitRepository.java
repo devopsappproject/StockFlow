@@ -24,7 +24,8 @@ public interface ProduitRepository extends JpaRepository<Produit, Long> {
 
     List<Produit> findByFournisseurIdAndArchiveFalseOrderByNomAsc(Long fournisseurId);
 
-    Optional<Produit> findByIdAndFournisseurIdAndArchiveFalse(Long id, Long fournisseurId);
+    /** Utilise en modification : un produit deja commande peut etre archive (US-19). */
+    Optional<Produit> findByIdAndFournisseurId(Long id, Long fournisseurId);
 
     /** Unicite de la reference, sans tenir compte de la casse (US-06). */
     boolean existsByReferenceIgnoreCase(String reference);

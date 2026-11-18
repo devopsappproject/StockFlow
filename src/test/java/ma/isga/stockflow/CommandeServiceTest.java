@@ -71,7 +71,13 @@ class CommandeServiceTest {
     }
 
     private LigneCommandeForm ligne(Long produitId, int quantite, String prix) {
+        return ligneModifiable(null, produitId, quantite, prix);
+    }
+
+    private LigneCommandeForm ligneModifiable(Long ligneId, Long produitId,
+                                              int quantite, String prix) {
         LigneCommandeForm l = new LigneCommandeForm();
+        l.setId(ligneId);
         l.setProduitId(produitId);
         l.setQuantite(quantite);
         l.setPrixUnitaire(new BigDecimal(prix));
@@ -182,5 +188,130 @@ class CommandeServiceTest {
                 .extracting(ProduitOption::getReference)
                 .containsExactly("REF-003");
         assertThat(service.produitsProposables(null)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("US-19 : modifier les quantites recalcule le montant et conserve les lignes")
+    void modificationRecalculeMontant() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 2, "349.90"),
+                ligne(souris.getId(), 3, "99.00")));
+        Long idClavier = cree.getLignes().get(0).getId();
+        Long idSouris = cree.getLignes().get(1).getId();
+
+        Commande modifiee = service.modifier(cree.getId(), formulaire(atlas.getId(),
+                ligneModifiable(idClavier, clavier.getId(), 4, "349.90"),
+                ligneModifiable(idSouris, souris.getId(), 1, "99.00")));
+
+        assertThat(modifiee.getLignes()).hasSize(2);
+        assertThat(modifiee.getLignes())
+                .extracting(l -> l.getId())
+                .containsExactly(idClavier, idSouris);
+        assertThat(modifiee.getLignes().get(0).getQuantite()).isEqualTo(4);
+        assertThat(modifiee.getLignes().get(1).getQuantite()).isEqualTo(1);
+        assertThat(modifiee.getMontant()).isEqualByComparingTo("1498.60");
+        assertThat(commandeRechargee(cree.getId()).getMontant()).isEqualByComparingTo("1498.60");
+    }
+
+    @Test
+    @DisplayName("US-19 : ajouter puis retirer une ligne recalcule le montant a chaque fois")
+    void modificationAjouteEtSupprimeLigne() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+        Long idClavier = cree.getLignes().get(0).getId();
+        Produit imprimante = produit("REF-005", "Imprimante", "799.00", atlas);
+
+        Commande avecAjout = service.modifier(cree.getId(), formulaire(atlas.getId(),
+                ligneModifiable(idClavier, clavier.getId(), 2, "349.90"),
+                ligne(imprimante.getId(), 1, "799.00")));
+
+        assertThat(avecAjout.getLignes()).hasSize(2);
+        assertThat(avecAjout.getMontant()).isEqualByComparingTo("1498.80");
+        Long idImprimante = avecAjout.getLignes().get(1).getId();
+        assertThat(idImprimante).isNotNull();
+
+        Commande apresSuppression = service.modifier(cree.getId(), formulaire(atlas.getId(),
+                ligneModifiable(idClavier, clavier.getId(), 2, "349.90")));
+
+        assertThat(apresSuppression.getLignes()).hasSize(1);
+        assertThat(apresSuppression.getLignes().get(0).getId()).isEqualTo(idClavier);
+        assertThat(apresSuppression.getMontant()).isEqualByComparingTo("699.80");
+        assertThat(commandeRechargee(cree.getId()).getMontant()).isEqualByComparingTo("699.80");
+    }
+
+    @Test
+    @DisplayName("US-19 : une commande non en attente n'est pas modifiable")
+    void commandeNonEnAttenteNonModifiable() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+        cree.setStatut(StatutCommande.CONFIRMEE);
+        commandes.saveAndFlush(cree);
+
+        assertThatThrownBy(() -> service.modifier(cree.getId(), formulaire(atlas.getId(),
+                ligneModifiable(cree.getLignes().get(0).getId(), clavier.getId(), 5, "349.90"))))
+                .isInstanceOf(MetierException.class)
+                .hasMessage(CommandeService.MESSAGE_NON_MODIFIABLE);
+        assertThat(commandeRechargee(cree.getId()).getMontant()).isEqualByComparingTo("349.90");
+    }
+
+    @Test
+    @DisplayName("US-19 : un produit etranger ou archive ne peut pas etre ajoute")
+    void modificationProduitNonProposableRefusee() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+        Long idClavier = cree.getLignes().get(0).getId();
+
+        assertThatThrownBy(() -> service.modifier(cree.getId(), formulaire(atlas.getId(),
+                ligneModifiable(idClavier, ecran.getId(), 1, "1899.00"))))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("n'est pas proposable");
+        assertThatThrownBy(() -> service.modifier(cree.getId(), formulaire(atlas.getId(),
+                ligneModifiable(idClavier, casqueArchive.getId(), 1, "249.50"))))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("n'est pas proposable");
+        assertThat(commandeRechargee(cree.getId()).getMontant()).isEqualByComparingTo("349.90");
+    }
+
+    @Test
+    @DisplayName("US-19 : un identifiant de ligne appartenant a une autre commande est refuse")
+    void modificationLigneEtrangereRefusee() {
+        Commande premiere = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+        Commande seconde = service.creer(formulaire(atlas.getId(),
+                ligne(souris.getId(), 1, "99.00")));
+        Long idLigneEtrangere = seconde.getLignes().get(0).getId();
+
+        assertThatThrownBy(() -> service.modifier(premiere.getId(), formulaire(atlas.getId(),
+                ligneModifiable(idLigneEtrangere, clavier.getId(), 2, "349.90"))))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("Ligne de commande invalide");
+    }
+
+    @Test
+    @DisplayName("US-19 : une modification sans ligne est refusee")
+    void modificationSansLigneRefusee() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+
+        assertThatThrownBy(() -> service.modifier(cree.getId(), formulaire(atlas.getId())))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("Au moins une ligne");
+    }
+
+    @Test
+    @DisplayName("US-19 : un produit deja commande reste proposable meme s'il est archive")
+    void produitArchiveDejaCommandeToujoursProposable() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+        clavier.setArchive(true);
+        produits.save(clavier);
+
+        assertThat(service.produitsModifiables(commandeRechargee(cree.getId())))
+                .extracting(ProduitOption::getReference)
+                .containsExactly("REF-001", "REF-002");
+
+        Commande modifiee = service.modifier(cree.getId(), formulaire(atlas.getId(),
+                ligneModifiable(cree.getLignes().get(0).getId(), clavier.getId(), 3, "349.90")));
+        assertThat(modifiee.getMontant()).isEqualByComparingTo("1049.70");
     }
 }

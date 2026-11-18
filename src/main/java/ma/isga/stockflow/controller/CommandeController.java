@@ -90,6 +90,71 @@ public class CommandeController {
         }
     }
 
+    // ---------- Modification d'une commande en attente (US-19) ----------
+
+    @GetMapping("/{id}/modifier")
+    public String formulaireModification(@PathVariable Long id,
+                                         Model model,
+                                         RedirectAttributes redirect) {
+        Commande commande;
+        try {
+            commande = service.detail(id);
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+            return "redirect:/commandes";
+        }
+        if (!commande.estModifiable()) {
+            return commanderNonModifiable(commande, redirect);
+        }
+        return preparerModification(model, commande, CommandeForm.depuis(commande));
+    }
+
+    @PostMapping("/{id}/modifier")
+    public String modifier(@PathVariable Long id,
+                           @Valid @ModelAttribute("form") CommandeForm form,
+                           BindingResult binding,
+                           Model model,
+                           RedirectAttributes redirect) {
+
+        Commande commande;
+        try {
+            commande = service.detail(id);
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+            return "redirect:/commandes";
+        }
+        if (!commande.estModifiable()) {
+            return commanderNonModifiable(commande, redirect);
+        }
+        if (binding.hasErrors()) {
+            return preparerModification(model, commande, form);
+        }
+
+        try {
+            Commande modifiee = service.modifier(id, form);
+            redirect.addFlashAttribute("messageSucces",
+                    "Commande " + modifiee.getNumero() + " modifiee avec succes.");
+            return "redirect:/commandes/" + modifiee.getId();
+        } catch (MetierException e) {
+            model.addAttribute("messageErreur", e.getMessage());
+            return preparerModification(model, commande, form);
+        }
+    }
+
+    private String commanderNonModifiable(Commande commande, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("messageErreur", CommandeService.MESSAGE_NON_MODIFIABLE);
+        return "redirect:/commandes/" + commande.getId();
+    }
+
+    private String preparerModification(Model model, Commande commande, CommandeForm form) {
+        form.setFournisseurId(commande.getFournisseur().getId());
+        model.addAttribute("pageActive", "commandes");
+        model.addAttribute("commande", commande);
+        model.addAttribute("form", form);
+        model.addAttribute("produits", service.produitsModifiables(commande));
+        return "commandes/modifier";
+    }
+
     private String formulaire(Model model, CommandeForm form) {
         model.addAttribute("pageActive", "commandes");
         model.addAttribute("form", form);

@@ -34,6 +34,10 @@ public class LigneCommande {
 
     public LigneCommande(Commande commande, Produit produit, int quantite, BigDecimal prixUnitaire) {
         this.commande = commande;
+        mettreAJour(produit, quantite, prixUnitaire);
+    }
+
+    public void mettreAJour(Produit produit, int quantite, BigDecimal prixUnitaire) {
         this.produit = produit;
         this.designation = produit.getNom();
         this.quantite = quantite;

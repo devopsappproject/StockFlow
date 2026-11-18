@@ -44,8 +44,14 @@ public class Commande {
     public Commande() {
     }
 
-    public void ajouterLigne(Produit produit, int quantite, BigDecimal prixUnitaire) {
-        lignes.add(new LigneCommande(this, produit, quantite, prixUnitaire));
+    public boolean estModifiable() {
+        return statut == StatutCommande.EN_ATTENTE;
+    }
+
+    public LigneCommande ajouterLigne(Produit produit, int quantite, BigDecimal prixUnitaire) {
+        LigneCommande ligne = new LigneCommande(this, produit, quantite, prixUnitaire);
+        lignes.add(ligne);
+        return ligne;
     }
 
     public void recalculerMontant() {
