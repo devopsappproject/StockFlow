@@ -47,12 +47,14 @@ public class ProduitController {
                         @RequestParam(defaultValue = "20") int size,
                         @RequestParam(defaultValue = ProduitService.TRI_DEFAUT) String tri,
                         @RequestParam(defaultValue = "asc") String dir,
+                        @RequestParam(defaultValue = "false") boolean archives,
                         Model model) {
 
-        Page<Produit> pageProduits = service.rechercher(recherche, page, size, tri, dir);
+        Page<Produit> pageProduits = service.rechercher(recherche, page, size, tri, dir, archives);
 
         model.addAttribute("pageActive", "produits");
         model.addAttribute("recherche", recherche == null ? "" : recherche);
+        model.addAttribute("archives", archives);
         model.addAttribute("pageProduits", pageProduits);
         model.addAttribute("produits", pageProduits.getContent());
         model.addAttribute("tri", tri);
@@ -105,7 +107,13 @@ public class ProduitController {
                                          RedirectAttributes redirect) {
         try {
             model.addAttribute("pageActive", "produits");
-            model.addAttribute("form", ProduitForm.depuis(service.parId(id)));
+            Produit produit = service.parId(id);
+            // Un produit archive n'est plus modifiable, meme si on ouvre
+            // directement l'URL du formulaire : le bouton masque n'est qu'un confort.
+            if (produit.isArchive()) {
+                throw new MetierException(ProduitService.MESSAGE_ARCHIVE);
+            }
+            model.addAttribute("form", ProduitForm.depuis(produit));
             model.addAttribute("fournisseurs", service.fournisseursActifs());
             return "produits/formulaire";
         } catch (MetierException e) {
@@ -145,6 +153,34 @@ public class ProduitController {
             model.addAttribute("messageErreur", e.getMessage());
             return "produits/formulaire";
         }
+    }
+
+    // ---------- Archivage / reactivation (US-08) ----------
+
+    /** Suppression logique : le produit disparait des listes, pas de la base. */
+    @PostMapping("/{id}/archiver")
+    public String archiver(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            Produit archive = service.archiver(id);
+            redirect.addFlashAttribute("messageSucces",
+                    "Produit " + archive.getReference() + " archive. Son historique reste consultable.");
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+        }
+        return "redirect:/produits";
+    }
+
+    /** Remet le produit dans les listes par defaut et dans les nouvelles commandes. */
+    @PostMapping("/{id}/reactiver")
+    public String reactiver(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            Produit reactifie = service.reactiver(id);
+            redirect.addFlashAttribute("messageSucces",
+                    "Produit " + reactifie.getReference() + " reactive.");
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+        }
+        return "redirect:/produits";
     }
 
     /** Fenetre de numeros de page autour de la page courante (evite d'en afficher des milliers). */

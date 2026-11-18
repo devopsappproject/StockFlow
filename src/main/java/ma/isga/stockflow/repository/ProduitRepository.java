@@ -20,6 +20,10 @@ import java.util.Optional;
  * eviter le probleme N+1 a l'affichage.
  */
 public interface ProduitRepository extends JpaRepository<Produit, Long> {
+
+    /** Produits actifs, proposes dans les nouvelles commandes (US-18). */
+    List<Produit> findByArchiveFalseOrderByNomAsc();
+
     List<Produit> findByFournisseurIdOrderByNomAsc(Long fournisseurId);
 
     List<Produit> findByFournisseurIdAndArchiveFalseOrderByNomAsc(Long fournisseurId);
@@ -41,18 +45,24 @@ public interface ProduitRepository extends JpaRepository<Produit, Long> {
 
 
     /**
-     * Recherche paginee par nom, reference ou fournisseur.
+     * Recherche paginee par nom, reference ou fournisseur, sur un seul etat
+     * (actifs ou archives). Le filtre d'etat porte sur toutes les branches de
+     * la recherche, y compris tri et pagination : les deux listes ne se
+     * melangent jamais.
      *
      * @param q        terme de recherche (chaine vide = tous les produits)
+     * @param archive  false = produits actifs, true = produits archives
      * @param pageable pagination et tri
      */
     @EntityGraph(attributePaths = "fournisseur")
     @Query("""
             select p from Produit p
             left join p.fournisseur f
-            where lower(p.nom) like lower(concat('%', :q, '%'))
-               or lower(p.reference) like lower(concat('%', :q, '%'))
-               or lower(f.nom) like lower(concat('%', :q, '%'))
+            where p.archive = :archive
+              and (lower(p.nom) like lower(concat('%', :q, '%'))
+                or lower(p.reference) like lower(concat('%', :q, '%'))
+                or lower(f.nom) like lower(concat('%', :q, '%')))
             """)
-    Page<Produit> rechercher(@Param("q") String q, Pageable pageable);
+    Page<Produit> rechercher(@Param("q") String q, @Param("archive") boolean archive,
+                             Pageable pageable);
 }

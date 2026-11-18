@@ -55,6 +55,7 @@ public class Produit {
      * Un produit archive reste dans l'historique mais n'est plus actif.
      * Le defaut SQL permet d'ajouter la colonne a une table deja peuplee.
      */
+    @Column(name = "archive", nullable = false)
     @ColumnDefault("false")
     private boolean archive = false;
 
