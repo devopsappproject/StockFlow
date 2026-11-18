@@ -22,9 +22,12 @@
                     <h1 class="page-title" th:text="${form.estCreation()} ? 'Nouveau produit' : 'Modifier le produit'">
                         Nouveau produit
                     </h1>
-                    <p class="page-subtitle">
+                    <p class="page-subtitle" th:if="${form.estCreation()}">
                         Renseignez les informations du produit et son fournisseur.
                         La reference doit etre unique.
+                    </p>
+                    <p class="page-subtitle" th:unless="${form.estCreation()}">
+                        La reference et la quantite en stock ne se modifient pas ici.
                     </p>
                 </div>
             </div>
@@ -32,15 +35,20 @@
             <div th:replace="~{fragments/layout :: messages}"></div>
 
             <div class="card card-pad">
-                <form th:action="@{/produits/nouveau}" th:object="${form}" method="post" novalidate>
+                <form th:action="${form.estCreation()}
+                                 ? @{/produits/nouveau}
+                                 : @{/produits/{id}/modifier(id=${form.id})}"
+                      th:object="${form}" method="post" novalidate>
 
                     <div class="form-grid">
 
                         <div class="field">
                             <label class="label" for="reference">Reference<span class="req">*</span></label>
                             <input class="input" type="text" id="reference" th:field="*{reference}"
+                                   th:readonly="${!form.estCreation()}"
+                                   th:attr="autofocus=${form.estCreation()} ? 'autofocus' : null"
                                    th:classappend="${#fields.hasErrors('reference')} ? 'is-invalid'"
-                                   maxlength="50" placeholder="Ex. REF-009" required autofocus>
+                                   maxlength="50" placeholder="Ex. REF-009" required>
                             <p class="error-text" th:if="${#fields.hasErrors('reference')}"
                                th:errors="*{reference}"></p>
                         </div>
@@ -75,13 +83,23 @@
                         </div>
 
                         <div class="field">
-                            <label class="label" for="stockActuel">Quantite initiale<span class="req">*</span></label>
+                            <label class="label" for="stockActuel" th:if="${form.estCreation()}">
+                                Quantite initiale<span class="req">*</span>
+                            </label>
+                            <label class="label" for="stockActuel" th:unless="${form.estCreation()}">
+                                Quantite en stock
+                            </label>
                             <input class="input" type="number" min="0" step="1" id="stockActuel"
                                    th:field="*{stockActuel}"
+                                   th:readonly="${!form.estCreation()}"
+                                   th:required="${form.estCreation()}"
                                    th:classappend="${#fields.hasErrors('stockActuel')} ? 'is-invalid'"
-                                   placeholder="Ex. 42" required>
+                                   placeholder="Ex. 42">
                             <p class="error-text" th:if="${#fields.hasErrors('stockActuel')}"
                                th:errors="*{stockActuel}"></p>
+                            <p class="help" th:unless="${form.estCreation()}">
+                                Modifiable uniquement via un mouvement de stock.
+                            </p>
                         </div>
 
                         <div class="field">
@@ -112,7 +130,10 @@
 
                     <div class="form-actions">
                         <a class="btn btn-subtle" th:href="@{/produits}">Annuler</a>
-                        <button class="btn btn-primary" type="submit">Creer le produit</button>
+                        <button class="btn btn-primary" type="submit"
+                                th:text="${form.estCreation()} ? 'Creer le produit' : 'Enregistrer'">
+                            Creer le produit
+                        </button>
                     </div>
                 </form>
             </div>

@@ -6,12 +6,14 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import ma.isga.stockflow.model.Produit;
 
 import java.math.BigDecimal;
 
 /**
- * Formulaire d'ajout d'un produit (US-06).
+ * Formulaire d'ajout et de modification d'un produit (US-06, US-07).
  * Les validations sont declaratives et rejouees cote serveur par le controleur.
+ * Les memes regles s'appliquent dans les deux modes.
  */
 public class ProduitForm {
 
@@ -47,6 +49,20 @@ public class ProduitForm {
     private Long fournisseurId;
 
     public ProduitForm() {
+    }
+
+    /** Pre-remplit le formulaire a partir d'un produit existant (US-07). */
+    public static ProduitForm depuis(Produit p) {
+        ProduitForm f = new ProduitForm();
+        f.id = p.getId();
+        f.reference = p.getReference();
+        f.nom = p.getNom();
+        f.description = p.getDescription();
+        f.prix = p.getPrix();
+        f.stockActuel = p.getStockActuel();
+        f.seuil = p.getSeuil();
+        f.fournisseurId = p.getFournisseur() == null ? null : p.getFournisseur().getId();
+        return f;
     }
 
     public boolean estCreation() {

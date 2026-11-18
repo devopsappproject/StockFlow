@@ -34,6 +34,7 @@ class ProduitServiceTest {
 
     private Fournisseur atlas;
     private Fournisseur nova;
+    private Produit clavier;
 
     @BeforeEach
     void initialiser() {
@@ -43,7 +44,7 @@ class ProduitServiceTest {
         atlas = fournisseur("Atlas Fournitures");
         nova = fournisseur("Nova Distribution");
 
-        creer("REF-001", "Clavier mecanique", "349.90", 42, 10, atlas);
+        clavier = creer("REF-001", "Clavier mecanique", "349.90", 42, 10, atlas);
         creer("REF-002", "Souris optique", "99.00", 5, 10, atlas);      // sous seuil
         creer("REF-003", "Ecran 27 pouces", "1899.00", 12, 5, nova);
         creer("REF-004", "Casque audio", "249.50", 3, 3, nova);         // sous seuil (egal)
@@ -69,6 +70,17 @@ class ProduitServiceTest {
         f.setPrix(new BigDecimal("129.00"));
         f.setStockActuel(5);
         f.setSeuil(2);
+        f.setFournisseurId(fournisseurId);
+        return f;
+    }
+
+    /** Formulaire de modification correctement prepare, avec des valeurs differentes. */
+    private ProduitForm formulaireModification(Long fournisseurId) {
+        ProduitForm f = ProduitForm.depuis(clavier);
+        f.setNom("Clavier mecanique RGB");
+        f.setDescription("Nouvelle description");
+        f.setPrix(new BigDecimal("399.90"));
+        f.setSeuil(15);
         f.setFournisseurId(fournisseurId);
         return f;
     }
@@ -253,5 +265,103 @@ class ProduitServiceTest {
         assertThat(service.fournisseursActifs())
                 .extracting(Fournisseur::getNom)
                 .containsExactly("Atlas Fournitures", "Nova Distribution");
+    }
+
+    // ---------- Modification (US-07) ----------
+
+    @Test
+    @DisplayName("depuis() pre-remplit le formulaire avec toutes les valeurs du produit")
+    void depuisCopieTousLesChamps() {
+        clavier.setDescription("Description initiale");
+        produits.saveAndFlush(clavier);
+
+        ProduitForm f = ProduitForm.depuis(clavier);
+
+        assertThat(f.getId()).isEqualTo(clavier.getId());
+        assertThat(f.estCreation()).isFalse();
+        assertThat(f.getReference()).isEqualTo("REF-001");
+        assertThat(f.getNom()).isEqualTo("Clavier mecanique");
+        assertThat(f.getDescription()).isEqualTo("Description initiale");
+        assertThat(f.getPrix()).isEqualByComparingTo("349.90");
+        assertThat(f.getStockActuel()).isEqualTo(42);
+        assertThat(f.getSeuil()).isEqualTo(10);
+        assertThat(f.getFournisseurId()).isEqualTo(atlas.getId());
+    }
+
+    @Test
+    @DisplayName("La modification met a jour nom, description, prix, seuil et fournisseur")
+    void modifierMetAJourLesChampsAutorises() {
+        ProduitForm f = formulaireModification(nova.getId());
+
+        Produit modifie = service.modifier(clavier.getId(), f);
+
+        assertThat(modifie.getNom()).isEqualTo("Clavier mecanique RGB");
+        assertThat(modifie.getDescription()).isEqualTo("Nouvelle description");
+        assertThat(modifie.getPrix()).isEqualByComparingTo("399.90");
+        assertThat(modifie.getSeuil()).isEqualTo(15);
+        assertThat(modifie.getFournisseur()).isEqualTo(nova);
+        assertThat(modifie.getReference()).isEqualTo("REF-001");
+        assertThat(modifie.getStockActuel()).isEqualTo(42);
+    }
+
+    @Test
+    @DisplayName("La modification ignore une reference et un stock falsifies")
+    void modifierIgnoreReferenceEtStockFalsifies() {
+        ProduitForm f = formulaireModification(atlas.getId());
+        f.setReference("PIRATE-999");
+        f.setStockActuel(9999);
+        f.setNom("Nom modifie");
+
+        Produit modifie = service.modifier(clavier.getId(), f);
+
+        assertThat(modifie.getReference()).isEqualTo("REF-001");
+        assertThat(modifie.getStockActuel()).isEqualTo(42);
+        assertThat(modifie.getNom()).isEqualTo("Nom modifie");
+        assertThat(produits.existsByReferenceIgnoreCase("PIRATE-999")).isFalse();
+    }
+
+    @Test
+    @DisplayName("Une description vide est enregistree comme null")
+    void modifierDescriptionVideDevientNull() {
+        clavier.setDescription("Ancienne description");
+        produits.saveAndFlush(clavier);
+        ProduitForm f = formulaireModification(atlas.getId());
+        f.setDescription("   ");
+
+        assertThat(service.modifier(clavier.getId(), f).getDescription()).isNull();
+    }
+
+    @Test
+    @DisplayName("Changer vers un fournisseur archive est refuse")
+    void modifierFournisseurArchiveRefuse() {
+        Fournisseur ancien = fournisseur("Ancien Fournisseur");
+        ancien.setArchive(true);
+        fournisseurs.save(ancien);
+        ProduitForm f = formulaireModification(ancien.getId());
+
+        assertThatThrownBy(() -> service.modifier(clavier.getId(), f))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("archive");
+        assertThat(service.parId(clavier.getId()).getFournisseur()).isEqualTo(atlas);
+    }
+
+    @Test
+    @DisplayName("Un fournisseur deja archive peut rester attache si on ne le change pas")
+    void modifierFournisseurInchangeArchiveAccepte() {
+        atlas.setArchive(true);
+        fournisseurs.saveAndFlush(atlas);
+        ProduitForm f = formulaireModification(atlas.getId());
+
+        assertThat(service.modifier(clavier.getId(), f).getNom()).isEqualTo("Clavier mecanique RGB");
+    }
+
+    @Test
+    @DisplayName("Modifier un produit inexistant leve une erreur metier")
+    void modifierProduitInexistant() {
+        ProduitForm f = formulaireModification(atlas.getId());
+
+        assertThatThrownBy(() -> service.modifier(999_999L, f))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("Produit introuvable");
     }
 }
