@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Entrée de stock')}"></head>
+<body><div class="app-shell">
+<header th:replace="~{fragments/layout :: header}"></header>
+<aside th:replace="~{fragments/layout :: sidebar('mouvements')}"></aside>
+<main class="app-main"><div class="page" style="max-width:720px">
+<h1 class="page-title">Entrée de stock</h1>
+<div th:replace="~{fragments/layout :: messages}"></div>
+<p th:if="${#lists.isEmpty(produits)}">Ajoutez un produit actif au catalogue pour enregistrer un mouvement.</p>
+<form th:unless="${#lists.isEmpty(produits)}" class="card card-pad" method="post" th:action="@{/stock/entree}">
+<div class="field"><label class="label" for="produitId">Produit *</label>
+<select class="select" name="produitId" id="produitId" required>
+<option value="">Choisir un produit</option>
+<option th:each="p : ${produits}" th:value="${p.id}" th:selected="${p.id == produitId}" th:text="${p.nom + ' — stock actuel : ' + p.stockActuel}"></option>
+</select></div>
+<div class="field"><label class="label" for="quantite">Quantité à ajouter *</label>
+<input class="input" id="quantite" name="quantite" type="number" min="1" max="2147483647" step="1" required th:value="${quantite}"></div>
+<div class="field"><label class="label" for="motif">Motif</label>
+<textarea class="input" style="height:90px;padding:12px" id="motif" name="motif" maxlength="500" th:text="${motif}"></textarea></div>
+<div class="form-actions"><a class="btn btn-subtle" th:href="@{/produits}">Voir les produits</a>
+<button class="btn btn-primary">Enregistrer l’entrée</button></div>
+</form></div></main></div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body></html>
