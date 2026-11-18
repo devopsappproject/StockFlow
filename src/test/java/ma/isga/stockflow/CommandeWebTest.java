@@ -249,7 +249,7 @@ class CommandeWebTest {
     @DisplayName("US-19 : une commande non en attente n'est ni affichable ni modifiable")
     @WithMockUser(roles = "GESTIONNAIRE")
     void commandeNonEnAttenteNonModifiable() throws Exception {
-        Commande commande = commande(StatutCommande.CONFIRMEE);
+        Commande commande = commande(StatutCommande.VALIDEE);
 
         mvc.perform(get("/commandes/{id}/modifier", commande.getId()))
                 .andExpect(status().is3xxRedirection())

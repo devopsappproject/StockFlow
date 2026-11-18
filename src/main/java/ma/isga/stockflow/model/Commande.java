@@ -30,7 +30,6 @@ public class Commande {
     @Column(name = "date_commande", nullable = false)
     private LocalDate dateCommande;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private StatutCommande statut = StatutCommande.EN_ATTENTE;
 

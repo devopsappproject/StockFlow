@@ -244,7 +244,7 @@ class CommandeServiceTest {
     void commandeNonEnAttenteNonModifiable() {
         Commande cree = service.creer(formulaire(atlas.getId(),
                 ligne(clavier.getId(), 1, "349.90")));
-        cree.setStatut(StatutCommande.CONFIRMEE);
+        cree.setStatut(StatutCommande.VALIDEE);
         commandes.saveAndFlush(cree);
 
         assertThatThrownBy(() -> service.modifier(cree.getId(), formulaire(atlas.getId(),
