@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Modifier la commande')}">
+    <title>Modifier la commande - StockFlow</title>
+</head>
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('commandes')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> /
+                        <a th:href="@{/commandes}">Commandes</a> /
+                        <a th:href="@{/commandes/{id}(id=${commande.id})}" th:text="${commande.numero}">CMD</a> /
+                        Modifier
+                    </div>
+                    <h1 class="page-title">Modifier la commande <span th:text="${commande.numero}">CMD</span></h1>
+                    <p class="page-subtitle">
+                        Corrigez les lignes de cette commande en attente.
+                        Le montant total est recalcule automatiquement.
+                    </p>
+                </div>
+                <a class="btn btn-outline" th:href="@{/commandes/{id}(id=${commande.id})}">Retour au détail</a>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div th:replace="~{commandes/fragments/formulaire :: formulaire(@{/commandes/{id}/modifier(id=${commande.id})}, 'Enregistrer les modifications', true)}"></div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

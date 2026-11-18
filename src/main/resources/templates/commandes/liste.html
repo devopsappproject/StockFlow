@@ -87,6 +87,8 @@
                             </span>
                         </td>
                         <td class="actions">
+                            <a class="btn btn-sm btn-outline" th:if="${c.statut.name() == 'EN_ATTENTE'}"
+                               th:href="@{/commandes/{id}/modifier(id=${c.id})}">Modifier</a>
                             <a class="btn btn-sm btn-outline" th:href="@{/commandes/{id}(id=${c.id})}">Détail</a>
                         </td>
                     </tr>

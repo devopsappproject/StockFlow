@@ -5,6 +5,7 @@ import ma.isga.stockflow.dto.LigneCommandeForm;
 import ma.isga.stockflow.dto.ProduitOption;
 import ma.isga.stockflow.model.Commande;
 import ma.isga.stockflow.model.Fournisseur;
+import ma.isga.stockflow.model.LigneCommande;
 import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.model.StatutCommande;
 import ma.isga.stockflow.repository.CommandeRepository;
@@ -15,11 +16,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
 public class CommandeService {
+
+    public static final String MESSAGE_NON_MODIFIABLE =
+            "Seules les commandes en attente peuvent etre modifiees.";
+    private static final String PRODUIT_NON_PROPOSABLE =
+            "Le produit selectionne n'est pas proposable pour ce fournisseur.";
 
     private final CommandeRepository commandes;
     private final FournisseurRepository fournisseurs;
@@ -53,8 +66,31 @@ public class CommandeService {
             return List.of();
         }
         return produits.findByFournisseurIdAndArchiveFalseOrderByNomAsc(fournisseurId).stream()
-                .map(p -> new ProduitOption(p.getId(), p.getReference(), p.getNom(), p.getPrix()))
+                .map(CommandeService::versOption)
                 .toList();
+    }
+
+    /**
+     * En modification, un produit deja present dans la commande reste
+     * selectionnable meme s'il a ete archive entre-temps (US-19).
+     */
+    public List<ProduitOption> produitsModifiables(Commande commande) {
+        Set<Long> dejaCommandes = commande.getLignes().stream()
+                .map(LigneCommande::getProduit)
+                .filter(Objects::nonNull)
+                .map(Produit::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        return produits.findByFournisseurIdOrderByNomAsc(commande.getFournisseur().getId()).stream()
+                .filter(p -> !p.isArchive() || dejaCommandes.contains(p.getId()))
+                .map(CommandeService::versOption)
+                .toList();
+    }
+
+    private static ProduitOption versOption(Produit produit) {
+        return new ProduitOption(produit.getId(), produit.getReference(),
+                produit.getNom(), produit.getPrix());
     }
 
     @Transactional
@@ -79,15 +115,82 @@ public class CommandeService {
         commande.setStatut(StatutCommande.EN_ATTENTE);
 
         for (LigneCommandeForm ligne : lignesRenseignees) {
-            Produit produit = produits.findByIdAndFournisseurIdAndArchiveFalse(
-                            ligne.getProduitId(), fournisseur.getId())
-                    .orElseThrow(() -> new MetierException(
-                            "Le produit selectionne n'est pas proposable pour ce fournisseur."));
+            Produit produit = produitProposable(ligne.getProduitId(), fournisseur.getId(), null);
             commande.ajouterLigne(produit, ligne.getQuantite(), ligne.getPrixUnitaire());
         }
 
         commande.recalculerMontant();
         return commandes.saveAndFlush(commande);
+    }
+
+    /**
+     * Remplace les lignes d'une commande en attente puis recalcule son montant.
+     * Les identifiants de lignes envoyes par le formulaire permettent de
+     * conserver les lignes existantes ; les autres sont ajoutees ou supprimees.
+     */
+    @Transactional
+    public Commande modifier(Long commandeId, CommandeForm form) {
+        Commande commande = detail(commandeId);
+        if (!commande.estModifiable()) {
+            throw new MetierException(MESSAGE_NON_MODIFIABLE);
+        }
+
+        Long fournisseurId = commande.getFournisseur().getId();
+        List<LigneCommandeForm> lignesForm = form.getLignes() == null ? List.of() : form.getLignes();
+        List<LigneCommandeForm> lignesRenseignees = lignesForm.stream()
+                .filter(ligne -> ligne != null && !ligne.estVide())
+                .toList();
+
+        if (lignesRenseignees.isEmpty()) {
+            throw new MetierException("Au moins une ligne est obligatoire.");
+        }
+
+        Map<Long, LigneCommande> lignesExistantes = commande.getLignes().stream()
+                .collect(Collectors.toMap(LigneCommande::getId, Function.identity()));
+        Set<Long> identifiantsVus = new HashSet<>();
+        List<LigneCommande> lignesConservees = new ArrayList<>();
+
+        for (LigneCommandeForm ligneForm : lignesRenseignees) {
+            LigneCommande ligneExistante = null;
+            if (ligneForm.getId() != null) {
+                ligneExistante = lignesExistantes.get(ligneForm.getId());
+                if (ligneExistante == null || !identifiantsVus.add(ligneForm.getId())) {
+                    throw new MetierException("Ligne de commande invalide.");
+                }
+            }
+
+            Produit produitInitial = ligneExistante == null ? null : ligneExistante.getProduit();
+            Produit produit = produitProposable(ligneForm.getProduitId(), fournisseurId, produitInitial);
+
+            if (ligneExistante == null) {
+                lignesConservees.add(commande.ajouterLigne(
+                        produit, ligneForm.getQuantite(), ligneForm.getPrixUnitaire()));
+            } else {
+                ligneExistante.mettreAJour(
+                        produit, ligneForm.getQuantite(), ligneForm.getPrixUnitaire());
+                lignesConservees.add(ligneExistante);
+            }
+        }
+
+        commande.getLignes().removeIf(ligne -> !lignesConservees.contains(ligne));
+        commande.recalculerMontant();
+        return commandes.saveAndFlush(commande);
+    }
+
+    private Produit produitProposable(Long produitId, Long fournisseurId, Produit produitInitial) {
+        if (produitId == null) {
+            throw new MetierException(PRODUIT_NON_PROPOSABLE);
+        }
+        Produit produit = produits.findByIdAndFournisseurId(produitId, fournisseurId)
+                .orElseThrow(() -> new MetierException(PRODUIT_NON_PROPOSABLE));
+
+        boolean dejaUtilise = produitInitial != null
+                && produitInitial.getId() != null
+                && produitInitial.getId().equals(produit.getId());
+        if (produit.isArchive() && !dejaUtilise) {
+            throw new MetierException(PRODUIT_NON_PROPOSABLE);
+        }
+        return produit;
     }
 
     private String genererNumero() {

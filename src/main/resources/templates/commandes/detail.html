@@ -20,7 +20,11 @@
                     <h1 class="page-title">Commande <span th:text="${commande.numero}">CMD</span></h1>
                     <p class="page-subtitle" th:text="'Fournisseur : ' + ${commande.fournisseur.nom}">Fournisseur</p>
                 </div>
-                <a class="btn btn-outline" th:href="@{/commandes}">Retour à la liste</a>
+                <div class="flex gap-8">
+                    <a class="btn btn-outline" th:href="@{/commandes}">Retour à la liste</a>
+                    <a class="btn btn-primary" th:if="${commande.statut.name() == 'EN_ATTENTE'}"
+                       th:href="@{/commandes/{id}/modifier(id=${commande.id})}">Modifier la commande</a>
+                </div>
             </div>
 
             <div th:replace="~{fragments/layout :: messages}"></div>
