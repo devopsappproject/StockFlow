@@ -431,4 +431,124 @@ class ProduitWebTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }
+
+    // ---------- Archivage / reactivation (US-08) ----------
+
+    @Test
+    @DisplayName("La vue des archives est accessible et affiche un etat vide")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void vueArchives() throws Exception {
+        mvc.perform(get("/produits").param("archives", "true"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("produits/liste"))
+                .andExpect(model().attribute("archives", true))
+                .andExpect(content().string(containsString("Voir les produits actifs")))
+                .andExpect(content().string(containsString("Aucun produit archivé")));
+    }
+
+    @Test
+    @DisplayName("Archiver avec CSRF : message, disparition de la liste, ligne conservee")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void archiverAvecCsrf() throws Exception {
+        mvc.perform(post("/produits/{id}/archiver", premierProduitId).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/produits"))
+                .andExpect(flash().attribute("messageSucces",
+                        containsString("REF-001 archive. Son historique reste consultable.")));
+
+        assertThat(produits.findById(premierProduitId).orElseThrow().isArchive()).isTrue();
+        assertThat(produits.count()).isEqualTo(25);
+
+        mvc.perform(get("/produits"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">REF-001</td>"))));
+        mvc.perform(get("/produits").param("archives", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">REF-001</td>")))
+                .andExpect(content().string(containsString("Réactiver")))
+                .andExpect(content().string(containsString(
+                        "/produits/" + premierProduitId + "/reactiver")));
+    }
+
+    @Test
+    @DisplayName("Un POST d'archivage sans CSRF est rejete")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void archiverSansCsrf() throws Exception {
+        mvc.perform(post("/produits/{id}/archiver", premierProduitId))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?expiree"));
+
+        assertThat(produits.findById(premierProduitId).orElseThrow().isArchive()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Un visiteur anonyme ne peut pas archiver un produit")
+    void archiverAnonymeRedirige() throws Exception {
+        mvc.perform(post("/produits/{id}/archiver", premierProduitId).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+
+        assertThat(produits.findById(premierProduitId).orElseThrow().isArchive()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Reactiver avec CSRF : le produit revient dans la liste active")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void reactiverAvecCsrf() throws Exception {
+        Produit produit = produits.findById(premierProduitId).orElseThrow();
+        produit.setArchive(true);
+        produits.saveAndFlush(produit);
+
+        mvc.perform(post("/produits/{id}/reactiver", premierProduitId).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/produits"))
+                .andExpect(flash().attribute("messageSucces", containsString("REF-001 reactive.")));
+
+        assertThat(produits.findById(premierProduitId).orElseThrow().isArchive()).isFalse();
+    }
+
+    @Test
+    @DisplayName("La recherche respecte le filtre actif / archives")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void rechercheRespecteLeFiltreArchives() throws Exception {
+        Produit produit = produits.findById(premierProduitId).orElseThrow();
+        produit.setArchive(true);
+        produits.saveAndFlush(produit);
+
+        mvc.perform(get("/produits").param("recherche", "REF-001"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("archives", false))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">REF-001</td>"))));
+        mvc.perform(get("/produits").param("recherche", "REF-001").param("archives", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">REF-001</td>")));
+    }
+
+    @Test
+    @DisplayName("Un produit archive n'est plus modifiable, meme par URL directe")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void modificationProduitArchiveRefusee() throws Exception {
+        Produit produit = produits.findById(premierProduitId).orElseThrow();
+        produit.setArchive(true);
+        produits.saveAndFlush(produit);
+
+        mvc.perform(get("/produits/{id}/modifier", premierProduitId))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/produits"))
+                .andExpect(flash().attribute("messageErreur", containsString("reactivez-le")));
+
+        mvc.perform(post("/produits/{id}/modifier", premierProduitId).with(csrf())
+                        .param("reference", "REF-001")
+                        .param("nom", "Tentative de modification")
+                        .param("prix", "100.00")
+                        .param("stockActuel", "1")
+                        .param("seuil", "2")
+                        .param("fournisseurId", atlasId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("produits/formulaire"))
+                .andExpect(model().attribute("messageErreur", containsString("reactivez-le")));
+
+        assertThat(produits.findById(premierProduitId).orElseThrow().getNom())
+                .isEqualTo("Produit 01");
+    }
 }

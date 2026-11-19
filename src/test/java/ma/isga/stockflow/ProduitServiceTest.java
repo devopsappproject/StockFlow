@@ -364,4 +364,107 @@ class ProduitServiceTest {
                 .isInstanceOf(MetierException.class)
                 .hasMessageContaining("Produit introuvable");
     }
+
+    // ---------- Archivage / reactivation (US-08) ----------
+
+    @Test
+    @DisplayName("Archiver retire le produit de la liste active sans supprimer la ligne")
+    void archiverRetireDeLaListeActive() {
+        long avant = produits.count();
+
+        service.archiver(clavier.getId());
+
+        assertThat(produits.findById(clavier.getId())).isPresent();
+        assertThat(produits.count()).isEqualTo(avant);
+        assertThat(service.parId(clavier.getId()).isArchive()).isTrue();
+        assertThat(service.rechercher("", 0, 20, "nom", "asc", false).getContent())
+                .extracting(Produit::getReference)
+                .doesNotContain("REF-001");
+        assertThat(service.rechercher("", 0, 20, "nom", "asc", true).getContent())
+                .extracting(Produit::getReference)
+                .containsExactly("REF-001");
+    }
+
+    @Test
+    @DisplayName("La recherche par texte respecte le filtre actif / archive")
+    void rechercheParTexteRespecteLeFiltre() {
+        service.archiver(clavier.getId());
+
+        assertThat(service.rechercher("clavier", 0, 20, "nom", "asc", false).getTotalElements()).isZero();
+        assertThat(service.rechercher("clavier", 0, 20, "nom", "asc", true).getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Reactiver ramene le produit dans la liste active")
+    void reactiverRameneDansLaListeActive() {
+        service.archiver(clavier.getId());
+        service.reactiver(clavier.getId());
+
+        assertThat(service.parId(clavier.getId()).isArchive()).isFalse();
+        assertThat(service.rechercher("", 0, 20, "nom", "asc", false).getTotalElements()).isEqualTo(4);
+        assertThat(service.rechercher("", 0, 20, "nom", "asc", true).getTotalElements()).isZero();
+    }
+
+    @Test
+    @DisplayName("Archiver deux fois un produit est sans effet")
+    void archiverDeuxFoisEstIdempotent() {
+        service.archiver(clavier.getId());
+        service.archiver(clavier.getId());
+
+        assertThat(produits.count()).isEqualTo(4);
+        assertThat(service.parId(clavier.getId()).isArchive()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Reactiver un produit actif est sans effet")
+    void reactiverProduitActifEstIdempotent() {
+        service.reactiver(clavier.getId());
+
+        assertThat(produits.count()).isEqualTo(4);
+        assertThat(service.parId(clavier.getId()).isArchive()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Le filtre actif / archive est applique avant tri et pagination")
+    void filtreRespecteAvecTriEtPagination() {
+        service.archiver(clavier.getId());
+        Long ecranId = produits.findAll().stream()
+                .filter(p -> "REF-003".equals(p.getReference()))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+        service.archiver(ecranId);
+
+        Page<Produit> actifs = service.rechercher("", 0, 2, "nom", "asc", false);
+        assertThat(actifs.getTotalElements()).isEqualTo(2);
+        assertThat(actifs.getContent()).extracting(Produit::getReference)
+                .containsExactly("REF-004", "REF-002");
+
+        Page<Produit> archives = service.rechercher("", 0, 20, "nom", "desc", true);
+        assertThat(archives.getTotalElements()).isEqualTo(2);
+        // "Ecran 27 pouces" (REF-003) precede "Clavier mecanique" (REF-001) en ordre decroissant.
+        assertThat(archives.getContent()).extracting(Produit::getReference)
+                .containsExactly("REF-003", "REF-001");
+    }
+
+    @Test
+    @DisplayName("findByArchiveFalseOrderByNomAsc ne renvoie que les produits actifs")
+    void findByArchiveFalseOrderByNomAsc() {
+        service.archiver(clavier.getId());
+
+        assertThat(produits.findByArchiveFalseOrderByNomAsc())
+                .extracting(Produit::getReference)
+                .containsExactly("REF-004", "REF-003", "REF-002");
+    }
+
+    @Test
+    @DisplayName("Un produit archive ne peut plus etre modifie")
+    void modifierProduitArchiveRefuse() {
+        service.archiver(clavier.getId());
+
+        assertThatThrownBy(() -> service.modifier(clavier.getId(), formulaireModification(atlas.getId())))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("reactivez-le");
+        assertThat(service.parId(clavier.getId()).getNom()).isEqualTo("Clavier mecanique");
+    }
 }

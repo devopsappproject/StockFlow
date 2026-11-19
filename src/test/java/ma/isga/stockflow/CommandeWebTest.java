@@ -381,6 +381,65 @@ class CommandeWebTest {
                 .isEqualByComparingTo("448.90");
     }
 
+    @Test
+    @DisplayName("US-20 : valider une commande en attente la passe a VALIDEE")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void validationCommandeEnAttente() throws Exception {
+        Commande commande = commandeEnAttente();
+
+        mvc.perform(post("/commandes/{id}/valider", commande.getId()).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/commandes/*"))
+                .andExpect(flash().attribute("messageSucces",
+                        containsString("validee avec succes")));
+
+        assertThat(commandeRechargee(commande.getId()).getStatut())
+                .isEqualTo(StatutCommande.VALIDEE);
+    }
+
+    @Test
+    @DisplayName("US-20 : une commande deja validee ne peut pas etre validee a nouveau")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void validationCommandeDejaValideeRefusee() throws Exception {
+        Commande commande = commande(StatutCommande.VALIDEE);
+
+        mvc.perform(post("/commandes/{id}/valider", commande.getId()).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/commandes/*"))
+                .andExpect(flash().attribute("messageErreur",
+                        containsString("en attente")));
+
+        assertThat(commandeRechargee(commande.getId()).getStatut())
+                .isEqualTo(StatutCommande.VALIDEE);
+    }
+
+    @Test
+    @DisplayName("US-20 : un visiteur anonyme ne peut pas valider une commande")
+    void validationAnonymeRedirige() throws Exception {
+        Commande commande = commandeEnAttente();
+
+        mvc.perform(post("/commandes/{id}/valider", commande.getId()).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
+        assertThat(commandeRechargee(commande.getId()).getStatut())
+                .isEqualTo(StatutCommande.EN_ATTENTE);
+    }
+
+    @Test
+    @DisplayName("US-20 : un POST de validation sans jeton CSRF est rejete")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void csrfRequisValidation() throws Exception {
+        Commande commande = commandeEnAttente();
+
+        mvc.perform(post("/commandes/{id}/valider", commande.getId()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .redirectedUrl("/login?expiree"));
+
+        assertThat(commandeRechargee(commande.getId()).getStatut())
+                .isEqualTo(StatutCommande.EN_ATTENTE);
+    }
+
     private Commande commandeRechargee(Long id) {
         return commandes.findById(id).orElseThrow();
     }
