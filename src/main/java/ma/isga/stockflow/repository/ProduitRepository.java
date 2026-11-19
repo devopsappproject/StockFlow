@@ -20,6 +20,9 @@ import java.util.Optional;
  * eviter le probleme N+1 a l'affichage.
  */
 public interface ProduitRepository extends JpaRepository<Produit, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Produit p where p.id = :id")
+    java.util.Optional<Produit> verrouiller(@Param("id") Long id);
 
     /** Produits actifs, proposes dans les nouvelles commandes (US-18). */
     List<Produit> findByArchiveFalseOrderByNomAsc();
