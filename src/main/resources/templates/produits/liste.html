@@ -18,13 +18,15 @@
                     <div class="breadcrumb">
                         <a th:href="@{/}">Tableau de bord</a> / Stock
                     </div>
-                    <h1 class="page-title">Produits</h1>
-                    <p class="page-subtitle">
-                        Consultez le catalogue, recherchez par nom, reference ou fournisseur
-                        et reperez les produits sous leur seuil de reapprovisionnement.
+                    <h1 class="page-title" th:text="${archives} ? 'Produits archives' : 'Produits'">Produits</h1>
+                    <p class="page-subtitle"
+                       th:text="${archives}
+                                ? 'Produits archivés : ils n’apparaissent plus dans les nouvelles commandes, leur historique est conservé.'
+                                : 'Consultez le catalogue, recherchez par nom, reference ou fournisseur et reperez les produits sous leur seuil de reapprovisionnement.'">
+                        Consultez le catalogue, recherchez par nom, reference ou fournisseur.
                     </p>
                 </div>
-                <a class="btn btn-primary" th:href="@{/produits/nouveau}">
+                <a class="btn btn-primary" th:href="@{/produits/nouveau}" th:if="${!archives}">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2.5" stroke-linecap="round">
                         <path d="M12 5v14"></path><path d="M5 12h14"></path>
@@ -50,13 +52,20 @@
                 <input type="hidden" name="tri" th:value="${tri}">
                 <input type="hidden" name="dir" th:value="${dir}">
                 <input type="hidden" name="size" th:value="${taille}">
+                <input type="hidden" name="archives" th:value="${archives}">
                 <button class="btn btn-outline" type="submit">Rechercher</button>
-                <a class="btn btn-subtle" th:href="@{/produits}" th:if="${!#strings.isEmpty(recherche)}">
+                <a class="btn btn-subtle"
+                   th:href="@{/produits(archives=${archives})}"
+                   th:if="${!#strings.isEmpty(recherche)}">
                     Effacer
                 </a>
+                <a class="btn btn-outline"
+                   th:href="@{/produits(archives=${!archives}, recherche=${recherche}, tri=${tri}, dir=${dir}, size=${taille})}"
+                   th:text="${archives} ? 'Voir les produits actifs' : 'Voir les archives'">Voir les archives</a>
                 <span class="spacer"></span>
                 <span class="small muted">
-                    <span th:text="${pageProduits.totalElements}">0</span> produit(s)
+                    <span th:text="${pageProduits.totalElements}">0</span>
+                    <span th:text="${archives} ? 'produit(s) archivé(s)' : 'produit(s)'">produit(s)</span>
                 </span>
             </form>
 
@@ -67,7 +76,7 @@
                     <tr>
                         <th>
                             <a class="sort-link"
-                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='reference', dir=${tri == 'reference' and dir == 'asc'} ? 'desc' : 'asc')}">
+                               th:href="@{/produits(recherche=${recherche}, archives=${archives}, page=0, size=${taille}, tri='reference', dir=${tri == 'reference' and dir == 'asc'} ? 'desc' : 'asc')}">
                                 Reference
                                 <span class="sort-indicator" th:if="${tri == 'reference'}"
                                       th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
@@ -75,7 +84,7 @@
                         </th>
                         <th>
                             <a class="sort-link"
-                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='nom', dir=${tri == 'nom' and dir == 'asc'} ? 'desc' : 'asc')}">
+                               th:href="@{/produits(recherche=${recherche}, archives=${archives}, page=0, size=${taille}, tri='nom', dir=${tri == 'nom' and dir == 'asc'} ? 'desc' : 'asc')}">
                                 Nom
                                 <span class="sort-indicator" th:if="${tri == 'nom'}"
                                       th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
@@ -84,7 +93,7 @@
                         <th>Fournisseur</th>
                         <th>
                             <a class="sort-link"
-                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='prix', dir=${tri == 'prix' and dir == 'asc'} ? 'desc' : 'asc')}">
+                               th:href="@{/produits(recherche=${recherche}, archives=${archives}, page=0, size=${taille}, tri='prix', dir=${tri == 'prix' and dir == 'asc'} ? 'desc' : 'asc')}">
                                 Prix
                                 <span class="sort-indicator" th:if="${tri == 'prix'}"
                                       th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
@@ -92,7 +101,7 @@
                         </th>
                         <th>
                             <a class="sort-link"
-                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='stockActuel', dir=${tri == 'stockActuel' and dir == 'asc'} ? 'desc' : 'asc')}">
+                               th:href="@{/produits(recherche=${recherche}, archives=${archives}, page=0, size=${taille}, tri='stockActuel', dir=${tri == 'stockActuel' and dir == 'asc'} ? 'desc' : 'asc')}">
                                 Stock actuel
                                 <span class="sort-indicator" th:if="${tri == 'stockActuel'}"
                                       th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
@@ -100,7 +109,7 @@
                         </th>
                         <th>
                             <a class="sort-link"
-                               th:href="@{/produits(recherche=${recherche}, page=0, size=${taille}, tri='seuil', dir=${tri == 'seuil' and dir == 'asc'} ? 'desc' : 'asc')}">
+                               th:href="@{/produits(recherche=${recherche}, archives=${archives}, page=0, size=${taille}, tri='seuil', dir=${tri == 'seuil' and dir == 'asc'} ? 'desc' : 'asc')}">
                                 Seuil
                                 <span class="sort-indicator" th:if="${tri == 'seuil'}"
                                       th:text="${dir == 'asc'} ? '▲' : '▼'">▲</span>
@@ -134,17 +143,32 @@
                         <td th:text="${p.seuil}">0</td>
 
                         <td>
-                            <span class="badge badge-red" th:if="${p.estSousSeuil()}">
+                            <span class="badge badge-neutral" th:if="${p.archive}">Archivé</span>
+                            <span class="badge badge-red" th:if="${!p.archive and p.estSousSeuil()}">
                                 <span class="dot"></span>Sous seuil
                             </span>
-                            <span class="badge badge-green" th:unless="${p.estSousSeuil()}">
+                            <span class="badge badge-green" th:if="${!p.archive and !p.estSousSeuil()}">
                                 <span class="dot"></span>Disponible
                             </span>
                         </td>
 
                         <td class="actions">
                             <a class="btn btn-sm btn-outline"
+                               th:if="${!archives and !p.archive}"
                                th:href="@{/produits/{id}/modifier(id=${p.id})}">Modifier</a>
+
+                            <form class="inline-form" method="post"
+                                  th:if="${!archives and !p.archive}"
+                                  th:action="@{/produits/{id}/archiver(id=${p.id})}"
+                                  onsubmit="return confirm('Archiver ce produit ?');">
+                                <button class="btn btn-sm btn-danger" type="submit">Archiver</button>
+                            </form>
+
+                            <form class="inline-form" method="post"
+                                  th:if="${archives and p.archive}"
+                                  th:action="@{/produits/{id}/reactiver(id=${p.id})}">
+                                <button class="btn btn-sm btn-outline" type="submit">Réactiver</button>
+                            </form>
                         </td>
                     </tr>
 
@@ -160,8 +184,16 @@
                                         <path d="m3 16 9 5 9-5"></path>
                                     </svg>
                                 </div>
-                                <div class="empty-title">Aucun produit trouve</div>
-                                <div class="small">Modifiez votre recherche pour elargir les resultats.</div>
+                                <div class="empty-title"
+                                     th:text="${archives} ? 'Aucun produit archivé' : 'Aucun produit trouve'">
+                                    Aucun produit trouve
+                                </div>
+                                <div class="small"
+                                     th:text="${archives}
+                                              ? 'Aucun produit n’est archive pour le moment.'
+                                              : 'Modifiez votre recherche pour elargir les resultats.'">
+                                    Modifiez votre recherche pour elargir les resultats.
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -173,7 +205,7 @@
                 <div class="pagination" th:if="${pageProduits.totalPages > 0}">
                     <a class="page-link"
                        th:classappend="${!pageProduits.hasPrevious()} ? 'disabled'"
-                       th:href="@{/produits(recherche=${recherche}, page=${pageProduits.number - 1}, size=${taille}, tri=${tri}, dir=${dir})}">
+                       th:href="@{/produits(recherche=${recherche}, archives=${archives}, page=${pageProduits.number - 1}, size=${taille}, tri=${tri}, dir=${dir})}">
                         Precedent
                     </a>
 
@@ -181,13 +213,13 @@
                         <a th:each="i : ${numerosPage}"
                            class="page-link"
                            th:classappend="${i == pageProduits.number} ? 'active'"
-                           th:href="@{/produits(recherche=${recherche}, page=${i}, size=${taille}, tri=${tri}, dir=${dir})}"
+                           th:href="@{/produits(recherche=${recherche}, archives=${archives}, page=${i}, size=${taille}, tri=${tri}, dir=${dir})}"
                            th:text="${i + 1}">1</a>
                     </span>
 
                     <a class="page-link"
                        th:classappend="${!pageProduits.hasNext()} ? 'disabled'"
-                       th:href="@{/produits(recherche=${recherche}, page=${pageProduits.number + 1}, size=${taille}, tri=${tri}, dir=${dir})}">
+                       th:href="@{/produits(recherche=${recherche}, archives=${archives}, page=${pageProduits.number + 1}, size=${taille}, tri=${tri}, dir=${dir})}">
                         Suivant
                     </a>
 
