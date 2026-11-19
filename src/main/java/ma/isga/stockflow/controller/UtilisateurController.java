@@ -7,13 +7,21 @@ import ma.isga.stockflow.model.Utilisateur;
 import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.PolitiqueMotDePasse;
 import ma.isga.stockflow.service.UtilisateurService;
+import ma.isga.stockflow.service.export.ColonneCsv;
+import ma.isga.stockflow.service.export.ExportCsvService;
+import ma.isga.stockflow.service.export.FormatCsv;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
 
 /**
  * Gestion des comptes utilisateurs (US-01), reservee aux administrateurs (US-05).
@@ -26,10 +34,27 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @PreAuthorize("hasRole('ADMINISTRATEUR')")
 public class UtilisateurController {
 
-    private final UtilisateurService service;
+    /**
+     * Colonnes de l'export CSV des comptes (SAD-44 / US-36).
+     *
+     * Volontairement limitees aux cinq colonnes du ticket. Aucune donnee
+     * d'authentification n'y figure : ni le hash du mot de passe, ni le
+     * compteur de tentatives, ni la date de verrouillage. Ajouter une colonne
+     * ici doit rester une decision consciente.
+     */
+    private static final List<ColonneCsv<Utilisateur>> COLONNES_EXPORT = List.of(
+            ColonneCsv.de("Nom", Utilisateur::getNom),
+            ColonneCsv.de("Email", Utilisateur::getEmail),
+            ColonneCsv.de("Role", u -> u.getRole().getLibelle()),
+            ColonneCsv.de("Statut", u -> u.isActif() ? "Actif" : "Desactive"),
+            ColonneCsv.de("Date de creation", u -> FormatCsv.date(u.getDateCreation())));
 
-    public UtilisateurController(UtilisateurService service) {
+    private final UtilisateurService service;
+    private final ExportCsvService export;
+
+    public UtilisateurController(UtilisateurService service, ExportCsvService export) {
         this.service = service;
+        this.export = export;
     }
 
     @ModelAttribute("roles")
@@ -50,6 +75,33 @@ public class UtilisateurController {
         model.addAttribute("utilisateurs", service.rechercher(recherche));
         model.addAttribute("recherche", recherche == null ? "" : recherche);
         return "utilisateurs/liste";
+    }
+
+    // ---------- Export CSV (SAD-44 / US-36) ----------
+
+    /**
+     * Exporte les comptes en CSV.
+     *
+     * L'acces est reserve aux administrateurs par la regle d'URL de
+     * SecurityConfig et par le @PreAuthorize porte par cette classe : un
+     * gestionnaire recoit une erreur 403, comme pour le reste du module.
+     *
+     * La recherche active est appliquee a l'export, afin que le fichier
+     * corresponde a ce que l'administrateur a sous les yeux.
+     */
+    @GetMapping("/export")
+    public ResponseEntity<StreamingResponseBody> exporter(
+            @RequestParam(required = false) String recherche) {
+
+        List<Utilisateur> comptes = service.rechercher(recherche);
+        String nomFichier = export.nomFichier("utilisateurs");
+
+        StreamingResponseBody corps = sortie -> export.ecrire(comptes, COLONNES_EXPORT, sortie);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_TYPE, export.typeContenu())
+                .header(HttpHeaders.CONTENT_DISPOSITION, export.enteteContentDisposition(nomFichier))
+                .body(corps);
     }
 
     // ---------- Creation ----------
