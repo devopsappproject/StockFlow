@@ -141,6 +141,22 @@ public class CommandeController {
         }
     }
 
+    @PostMapping("/{id}/valider")
+    public String valider(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            Commande validee = service.valider(id);
+            redirect.addFlashAttribute("messageSucces",
+                    "Commande " + validee.getNumero() + " validee avec succes.");
+            return "redirect:/commandes/" + validee.getId();
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+            if ("Commande introuvable.".equals(e.getMessage())) {
+                return "redirect:/commandes";
+            }
+            return "redirect:/commandes/" + id;
+        }
+    }
+
     private String commanderNonModifiable(Commande commande, RedirectAttributes redirect) {
         redirect.addFlashAttribute("messageErreur", CommandeService.MESSAGE_NON_MODIFIABLE);
         return "redirect:/commandes/" + commande.getId();
