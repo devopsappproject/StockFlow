@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.security.Principal;
 import java.time.LocalDate;
 
 @Controller
@@ -148,6 +149,22 @@ public class CommandeController {
             redirect.addFlashAttribute("messageSucces",
                     "Commande " + validee.getNumero() + " validee avec succes.");
             return "redirect:/commandes/" + validee.getId();
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+            if ("Commande introuvable.".equals(e.getMessage())) {
+                return "redirect:/commandes";
+            }
+            return "redirect:/commandes/" + id;
+        }
+    }
+
+    @PostMapping("/{id}/receptionner")
+    public String receptionner(@PathVariable Long id, Principal principal, RedirectAttributes redirect) {
+        try {
+            Commande livree = service.receptionner(id, principal.getName());
+            redirect.addFlashAttribute("messageSucces",
+                    "Commande " + livree.getNumero() + " receptionnee avec succes.");
+            return "redirect:/commandes/" + livree.getId();
         } catch (MetierException e) {
             redirect.addFlashAttribute("messageErreur", e.getMessage());
             if ("Commande introuvable.".equals(e.getMessage())) {
