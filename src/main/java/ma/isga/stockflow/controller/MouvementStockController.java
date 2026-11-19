@@ -11,7 +11,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.security.Principal;
 
 @Controller
-@RequestMapping("/stock/entree")
+@RequestMapping("/stock")
 @PreAuthorize("hasAnyRole('ADMINISTRATEUR', 'GESTIONNAIRE')")
 public class MouvementStockController {
     private final ProduitRepository produits;
@@ -22,25 +22,34 @@ public class MouvementStockController {
         this.service = service;
     }
 
-    @GetMapping
+    @GetMapping("/entree")
     public String formulaire(Model model) {
         model.addAttribute("produits", produits.findAll().stream().filter(p -> !p.isArchive()).toList());
+        model.addAttribute("sortie", false);
         return "stock/mouvement";
     }
 
-    @PostMapping
-    public String enregistrer(@RequestParam Long produitId, @RequestParam int quantite,
+    @GetMapping("/sortie")
+    public String sortie(Model model) {
+        formulaire(model);
+        model.addAttribute("sortie", true);
+        return "stock/mouvement";
+    }
+
+    @PostMapping("/{operation:entree|sortie}")
+    public String enregistrer(@PathVariable String operation, @RequestParam Long produitId, @RequestParam int quantite,
                               @RequestParam(defaultValue = "") String motif,
                               Principal principal, RedirectAttributes redirect) {
         try {
-            service.enregistrer(produitId, quantite, motif, principal.getName());
-            redirect.addFlashAttribute("messageSucces", "Entrée enregistrée. Le stock a été mis à jour.");
+            if ("sortie".equals(operation)) service.sortir(produitId, quantite, motif, principal.getName());
+            else service.enregistrer(produitId, quantite, motif, principal.getName());
+            redirect.addFlashAttribute("messageSucces", "Mouvement enregistré. Le stock a été mis à jour.");
         } catch (MetierException e) {
             redirect.addFlashAttribute("messageErreur", e.getMessage());
             redirect.addFlashAttribute("produitId", produitId);
             redirect.addFlashAttribute("quantite", quantite);
             redirect.addFlashAttribute("motif", motif);
         }
-        return "redirect:/stock/entree";
+        return "redirect:/stock/" + operation;
     }
 }
