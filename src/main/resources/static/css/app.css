@@ -843,6 +843,46 @@ table.data tbody tr.row-sous-seuil:hover td { background: #ffdedb; }
 .gap-12 { gap: 12px; }
 .inline-form { display: inline; }
 
+/* ---------- Modale ---------- */
+
+body.modal-open { overflow: hidden; }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(9, 30, 66, .54);
+  z-index: 60;
+}
+.modal.open { display: flex; }
+.modal-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+.modal-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.modal-title { margin: 0; font-size: 16px; font-weight: 600; }
+.modal-body { padding: 20px; }
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
 /* ============================================================
    6. Responsive
    ============================================================ */

@@ -174,6 +174,24 @@ public class CommandeController {
         }
     }
 
+    @PostMapping("/{id}/annuler")
+    public String annuler(@PathVariable Long id,
+                          @RequestParam String motif,
+                          RedirectAttributes redirect) {
+        try {
+            Commande annulee = service.annuler(id, motif);
+            redirect.addFlashAttribute("messageSucces",
+                    "Commande " + annulee.getNumero() + " annulee avec succes.");
+            return "redirect:/commandes/" + annulee.getId();
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+            if ("Commande introuvable.".equals(e.getMessage())) {
+                return "redirect:/commandes";
+            }
+            return "redirect:/commandes/" + id;
+        }
+    }
+
     private String commanderNonModifiable(Commande commande, RedirectAttributes redirect) {
         redirect.addFlashAttribute("messageErreur", CommandeService.MESSAGE_NON_MODIFIABLE);
         return "redirect:/commandes/" + commande.getId();

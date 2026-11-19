@@ -220,6 +220,25 @@ public class CommandeService {
         return commandes.saveAndFlush(commande);
     }
 
+    @Transactional
+    public Commande annuler(Long id, String motif) {
+        Commande commande = detail(id);
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE
+                && commande.getStatut() != StatutCommande.VALIDEE) {
+            throw new MetierException("Seules les commandes en attente ou validees peuvent etre annulees.");
+        }
+        if (motif == null || motif.trim().isEmpty()) {
+            throw new MetierException("Le motif d'annulation est obligatoire.");
+        }
+        String motifNettoye = motif.trim();
+        if (motifNettoye.length() > 500) {
+            throw new MetierException("Le motif d'annulation est limite a 500 caracteres.");
+        }
+        commande.setStatut(StatutCommande.ANNULEE);
+        commande.setMotifAnnulation(motifNettoye);
+        return commandes.saveAndFlush(commande);
+    }
+
     private Produit produitProposable(Long produitId, Long fournisseurId, Produit produitInitial) {
         if (produitId == null) {
             throw new MetierException(PRODUIT_NON_PROPOSABLE);
