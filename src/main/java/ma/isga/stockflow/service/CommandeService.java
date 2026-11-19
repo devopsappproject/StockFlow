@@ -6,10 +6,12 @@ import ma.isga.stockflow.dto.ProduitOption;
 import ma.isga.stockflow.model.Commande;
 import ma.isga.stockflow.model.Fournisseur;
 import ma.isga.stockflow.model.LigneCommande;
+import ma.isga.stockflow.model.MouvementStock;
 import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.model.StatutCommande;
 import ma.isga.stockflow.repository.CommandeRepository;
 import ma.isga.stockflow.repository.FournisseurRepository;
+import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -37,13 +39,16 @@ public class CommandeService {
     private final CommandeRepository commandes;
     private final FournisseurRepository fournisseurs;
     private final ProduitRepository produits;
+    private final MouvementStockRepository mouvements;
 
     public CommandeService(CommandeRepository commandes,
                            FournisseurRepository fournisseurs,
-                           ProduitRepository produits) {
+                           ProduitRepository produits,
+                           MouvementStockRepository mouvements) {
         this.commandes = commandes;
         this.fournisseurs = fournisseurs;
         this.produits = produits;
+        this.mouvements = mouvements;
     }
 
     public List<Commande> filtrer(StatutCommande statut, Long fournisseurId,
@@ -184,6 +189,34 @@ public class CommandeService {
             throw new MetierException("Seule une commande en attente peut etre validee.");
         }
         commande.setStatut(StatutCommande.VALIDEE);
+        return commandes.saveAndFlush(commande);
+    }
+
+    @Transactional
+    public Commande receptionner(Long id, String utilisateur) {
+        Commande commande = detail(id);
+        if (commande.getStatut() != StatutCommande.VALIDEE) {
+            throw new MetierException("Seule une commande validee peut etre receptionnee.");
+        }
+        String motif = "Reception commande " + commande.getNumero();
+        for (LigneCommande ligne : commande.getLignes()) {
+            Produit produit = ligne.getProduit();
+            if (produit == null || produit.getId() == null) {
+                throw new MetierException("Ligne de commande sans produit.");
+            }
+            Produit verrouille = produits.verrouiller(produit.getId())
+                    .orElseThrow(() -> new MetierException("Produit introuvable."));
+            int nouveauStock;
+            try {
+                nouveauStock = Math.addExact(verrouille.getStockActuel(), ligne.getQuantite());
+            } catch (ArithmeticException e) {
+                throw new MetierException("La quantité dépasse la capacité du stock.");
+            }
+            verrouille.setStockActuel(nouveauStock);
+            mouvements.save(new MouvementStock(
+                    verrouille, ligne.getQuantite(), "ENTREE", motif, utilisateur));
+        }
+        commande.setStatut(StatutCommande.LIVREE);
         return commandes.saveAndFlush(commande);
     }
 

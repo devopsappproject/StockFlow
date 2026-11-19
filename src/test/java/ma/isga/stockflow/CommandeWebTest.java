@@ -6,6 +6,7 @@ import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.model.StatutCommande;
 import ma.isga.stockflow.repository.CommandeRepository;
 import ma.isga.stockflow.repository.FournisseurRepository;
+import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -40,6 +41,7 @@ class CommandeWebTest {
     @Autowired private CommandeRepository commandes;
     @Autowired private FournisseurRepository fournisseurs;
     @Autowired private ProduitRepository produits;
+    @Autowired private MouvementStockRepository mouvementsStock;
 
     private Fournisseur atlas;
     private Fournisseur nova;
@@ -53,6 +55,7 @@ class CommandeWebTest {
 
     @BeforeEach
     void initialiser() {
+        mouvementsStock.deleteAll();
         commandes.deleteAll();
         produits.deleteAll();
         fournisseurs.deleteAll();
@@ -438,6 +441,81 @@ class CommandeWebTest {
 
         assertThat(commandeRechargee(commande.getId()).getStatut())
                 .isEqualTo(StatutCommande.EN_ATTENTE);
+    }
+
+    @Test
+    @DisplayName("US-21 : receptionner une commande validee met a jour le statut et les stocks")
+    @WithMockUser(username = "gestionnaire", roles = "GESTIONNAIRE")
+    void receptionCommandeValidee() throws Exception {
+        Commande commande = commande(StatutCommande.VALIDEE);
+        int stockClavier = produits.findById(clavierId).orElseThrow().getStockActuel();
+        int stockSouris = produits.findById(sourisId).orElseThrow().getStockActuel();
+
+        mvc.perform(post("/commandes/{id}/receptionner", commande.getId()).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/commandes/*"))
+                .andExpect(flash().attribute("messageSucces",
+                        containsString("receptionnee avec succes")));
+
+        assertThat(commandeRechargee(commande.getId()).getStatut()).isEqualTo(StatutCommande.LIVREE);
+        assertThat(produits.findById(clavierId).orElseThrow().getStockActuel()).isEqualTo(stockClavier + 1);
+        assertThat(produits.findById(sourisId).orElseThrow().getStockActuel()).isEqualTo(stockSouris + 1);
+        assertThat(mouvementsStock.count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("US-21 : une commande non validee ne peut pas etre receptionnee")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void receptionCommandeNonValideeRefusee() throws Exception {
+        Commande commande = commandeEnAttente();
+
+        mvc.perform(post("/commandes/{id}/receptionner", commande.getId()).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/commandes/*"))
+                .andExpect(flash().attribute("messageErreur", containsString("validee")));
+
+        assertThat(commandeRechargee(commande.getId()).getStatut()).isEqualTo(StatutCommande.EN_ATTENTE);
+        assertThat(mouvementsStock.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("US-21 : une commande livree ne peut pas etre receptionnee une seconde fois")
+    @WithMockUser(username = "gestionnaire", roles = "GESTIONNAIRE")
+    void receptionCommandeLivreeRefusee() throws Exception {
+        Commande commande = commande(StatutCommande.VALIDEE);
+
+        mvc.perform(post("/commandes/{id}/receptionner", commande.getId()).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/commandes/{id}/receptionner", commande.getId()).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("messageErreur", containsString("validee")));
+
+        assertThat(commandeRechargee(commande.getId()).getStatut()).isEqualTo(StatutCommande.LIVREE);
+        assertThat(mouvementsStock.count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("US-21 : le detail d'une commande validee propose la reception")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void detailCommandeValideeAfficheReception() throws Exception {
+        Commande commande = commande(StatutCommande.VALIDEE);
+
+        mvc.perform(get("/commandes/{id}", commande.getId()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/commandes/" + commande.getId() + "/receptionner")))
+                .andExpect(content().string(containsString("Réceptionner la commande")));
+    }
+
+    @Test
+    @DisplayName("US-21 : un visiteur anonyme ne peut pas receptionner une commande")
+    void receptionAnonymeRedirige() throws Exception {
+        Commande commande = commande(StatutCommande.VALIDEE);
+
+        mvc.perform(post("/commandes/{id}/receptionner", commande.getId()).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
+        assertThat(commandeRechargee(commande.getId()).getStatut()).isEqualTo(StatutCommande.VALIDEE);
+        assertThat(mouvementsStock.count()).isZero();
     }
 
     private Commande commandeRechargee(Long id) {

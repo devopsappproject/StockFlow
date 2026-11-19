@@ -27,6 +27,11 @@
                         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                         <button type="submit" class="btn btn-primary">Valider la commande</button>
                     </form>
+                    <form th:if="${commande.statut.name() == 'VALIDEE'}"
+                          th:action="@{/commandes/{id}/receptionner(id=${commande.id})}" method="post" style="margin:0">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <button type="submit" class="btn btn-primary">Réceptionner la commande</button>
+                    </form>
                     <a class="btn btn-outline" th:if="${commande.statut.name() == 'EN_ATTENTE'}"
                        th:href="@{/commandes/{id}/modifier(id=${commande.id})}">Modifier la commande</a>
                 </div>

@@ -9,6 +9,7 @@ import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.model.StatutCommande;
 import ma.isga.stockflow.repository.CommandeRepository;
 import ma.isga.stockflow.repository.FournisseurRepository;
+import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
 import ma.isga.stockflow.service.CommandeService;
 import ma.isga.stockflow.service.MetierException;
@@ -35,6 +36,7 @@ class CommandeServiceTest {
     @Autowired private CommandeRepository commandes;
     @Autowired private FournisseurRepository fournisseurs;
     @Autowired private ProduitRepository produits;
+    @Autowired private MouvementStockRepository mouvementsStock;
 
     private Fournisseur atlas;
     private Fournisseur nova;
@@ -45,6 +47,7 @@ class CommandeServiceTest {
 
     @BeforeEach
     void initialiser() {
+        mouvementsStock.deleteAll();
         commandes.deleteAll();
         produits.deleteAll();
         fournisseurs.deleteAll();
@@ -343,5 +346,67 @@ class CommandeServiceTest {
                 .hasMessageContaining("en attente");
         assertThat(commandeRechargee(cree.getId()).getStatut()).isEqualTo(StatutCommande.VALIDEE);
         assertThat(commandeRechargee(cree.getId()).getMontant()).isEqualByComparingTo("349.90");
+    }
+
+    @Test
+    @DisplayName("US-21 : receptionner une commande validee la passe a LIVREE et genere une entree par ligne")
+    void receptionCommandeValidee() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 2, "349.90"),
+                ligne(souris.getId(), 3, "99.00")));
+        service.valider(cree.getId());
+        int stockClavier = clavier.getStockActuel();
+        int stockSouris = souris.getStockActuel();
+
+        Commande livree = service.receptionner(cree.getId(), "gestionnaire");
+
+        assertThat(livree.getStatut()).isEqualTo(StatutCommande.LIVREE);
+        assertThat(commandeRechargee(cree.getId()).getStatut()).isEqualTo(StatutCommande.LIVREE);
+        assertThat(produits.findById(clavier.getId()).orElseThrow().getStockActuel()).isEqualTo(stockClavier + 2);
+        assertThat(produits.findById(souris.getId()).orElseThrow().getStockActuel()).isEqualTo(stockSouris + 3);
+        assertThat(mouvementsStock.findAll())
+                .hasSize(2)
+                .allSatisfy(m -> {
+                    assertThat(m.getType()).isEqualTo("ENTREE");
+                    assertThat(m.getUtilisateur()).isEqualTo("gestionnaire");
+                    assertThat(m.getMotif()).contains("Reception commande " + cree.getNumero());
+                })
+                .extracting(m -> m.getProduit().getId(), ma.isga.stockflow.model.MouvementStock::getQuantite)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(clavier.getId(), 2),
+                        org.assertj.core.groups.Tuple.tuple(souris.getId(), 3));
+    }
+
+    @Test
+    @DisplayName("US-21 : une commande ne peut etre receptionnee qu'une seule fois")
+    void receptionUnique() {
+        Commande cree = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+        service.valider(cree.getId());
+        int stockInitial = clavier.getStockActuel();
+        service.receptionner(cree.getId(), "gestionnaire");
+
+        assertThatThrownBy(() -> service.receptionner(cree.getId(), "gestionnaire"))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("validee");
+        assertThat(commandeRechargee(cree.getId()).getStatut()).isEqualTo(StatutCommande.LIVREE);
+        assertThat(produits.findById(clavier.getId()).orElseThrow().getStockActuel())
+                .isEqualTo(stockInitial + 1);
+        assertThat(mouvementsStock.findAll()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("US-21 : seule une commande validee peut etre receptionnee")
+    void receptionSeuleCommandeValidee() {
+        Commande enAttente = service.creer(formulaire(atlas.getId(),
+                ligne(clavier.getId(), 1, "349.90")));
+
+        assertThatThrownBy(() -> service.receptionner(enAttente.getId(), "gestionnaire"))
+                .isInstanceOf(MetierException.class)
+                .hasMessageContaining("validee");
+        assertThat(commandeRechargee(enAttente.getId()).getStatut()).isEqualTo(StatutCommande.EN_ATTENTE);
+        assertThat(produits.findById(clavier.getId()).orElseThrow().getStockActuel())
+                .isEqualTo(clavier.getStockActuel());
+        assertThat(mouvementsStock.findAll()).isEmpty();
     }
 }
