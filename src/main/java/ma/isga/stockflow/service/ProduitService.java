@@ -5,6 +5,9 @@ import ma.isga.stockflow.model.Fournisseur;
 import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.repository.FournisseurRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
+import ma.isga.stockflow.service.export.ColonneCsv;
+import ma.isga.stockflow.service.export.ExportCsvService;
+import ma.isga.stockflow.service.export.FormatCsv;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -13,19 +16,27 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
 /**
- * Consultation, creation, modification et archivage des produits
- * (SAD-9, US-06, US-07, US-08).
+ * Consultation, creation, modification, archivage et export CSV des produits
+ * (SAD-9, SAD-38, US-06, US-07, US-08).
  *
  * La consultation est en lecture seule ; la creation, la modification et
  * l'archivage portent @Transactional. Le tri est restreint a une liste blanche
  * de colonnes pour eviter tout tri arbitraire (et toute erreur de propriete
  * non triable). L'archivage est une suppression logique : aucune ligne n'est
  * jamais supprimee, seul le champ archive bascule.
+ *
+ * L'export (SAD-38) reutilise exactement les memes filtres que la liste et le
+ * service generique d'export CSV (BOM, separateur ';', CRLF, echappement et
+ * protection contre les injections de formules).
  */
 @Service
 @Transactional(readOnly = true)
@@ -41,12 +52,27 @@ public class ProduitService {
     public static final int TAILLE_DEFAUT = 20;
     public static final int TAILLE_MAX = 100;
 
+    /** Colonnes du CSV produits, dans l'ordre impose par le ticket SAD-38. */
+    public static final List<ColonneCsv<Produit>> COLONNES_EXPORT = List.of(
+            ColonneCsv.de("Reference", p -> FormatCsv.texte(p.getReference())),
+            ColonneCsv.de("Nom", p -> FormatCsv.texte(p.getNom())),
+            ColonneCsv.de("Fournisseur",
+                    p -> p.getFournisseur() == null ? "" : FormatCsv.texte(p.getFournisseur().getNom())),
+            ColonneCsv.de("Prix", p -> FormatCsv.montant(p.getPrix())),
+            ColonneCsv.de("Stock actuel", p -> FormatCsv.entier(p.getStockActuel())),
+            ColonneCsv.de("Seuil", p -> FormatCsv.entier(p.getSeuil())),
+            ColonneCsv.de("Sous le seuil", p -> FormatCsv.ouiNon(p.estSousSeuil())),
+            ColonneCsv.de("Statut", p -> p.isArchive() ? "Archive" : "Actif"));
+
     private final ProduitRepository repository;
     private final FournisseurRepository fournisseurs;
+    private final ExportCsvService exportCsv;
 
-    public ProduitService(ProduitRepository repository, FournisseurRepository fournisseurs) {
+    public ProduitService(ProduitRepository repository, FournisseurRepository fournisseurs,
+                          ExportCsvService exportCsv) {
         this.repository = repository;
         this.fournisseurs = fournisseurs;
+        this.exportCsv = exportCsv;
     }
 
     /** Recherche des produits actifs (raccourci utilise par les autres modules). */
@@ -66,13 +92,11 @@ public class ProduitService {
      */
     public Page<Produit> rechercher(String q, int page, int size, String tri, String dir,
                                     boolean archives) {
-        String terme = q == null ? "" : q.trim();
+        String terme = termeDeRecherche(q);
         int taille = (size < 1 || size > TAILLE_MAX) ? TAILLE_DEFAUT : size;
         int numeroPage = Math.max(page, 0);
 
-        String colonne = CHAMPS_TRIABLES.contains(tri) ? tri : TRI_DEFAUT;
-        Sort.Direction sens = "desc".equalsIgnoreCase(dir) ? Sort.Direction.DESC : Sort.Direction.ASC;
-        Sort sort = Sort.by(sens, colonne);
+        Sort sort = triValide(tri, dir);
 
         Page<Produit> resultat = repository.rechercher(
                 terme, archives, PageRequest.of(numeroPage, taille, sort));
@@ -84,6 +108,62 @@ public class ProduitService {
             resultat = repository.rechercher(terme, archives, derniere);
         }
         return resultat;
+    }
+
+    // ---------- Export CSV (SAD-38) ----------
+
+    /**
+     * Liste des produits a exporter, avec exactement les memes filtres que la
+     * liste ({@link #rechercher(String, int, int, String, String, boolean)}),
+     * mais sans pagination.
+     *
+     * @param recherche terme de recherche (nom, reference ou fournisseur)
+     * @param archives  false = produits actifs, true = produits archives
+     * @param tri       colonne de tri (whitelist {@link #CHAMPS_TRIABLES})
+     * @param croissant true = ascendant, false = descendant
+     */
+    public List<Produit> listerPourExport(String recherche, boolean archives,
+                                          String tri, boolean croissant) {
+        return listerPourExport(recherche, archives, tri, croissant ? "asc" : "desc");
+    }
+
+    /** Variante acceptant le sens de tri sous la forme utilisee par la liste. */
+    public List<Produit> listerPourExport(String recherche, boolean archives,
+                                          String tri, String dir) {
+        return repository.rechercherTous(
+                archives, termeDeRecherche(recherche), triValide(tri, dir));
+    }
+
+    /**
+     * Genere le CSV complet d'une liste de produits (BOM UTF-8, en-tetes,
+     * separateur ';', CRLF, echappement et protection anti-formules).
+     *
+     * <p>La liste est deja chargee en memoire par {@link #listerPourExport} ;
+     * le volume d'un catalogue de produits reste raisonnable. L'ecriture
+     * proprement dite se fait neanmoins au fil de l'eau dans le flux fourni
+     * via {@link #ecrireCsv(Collection, OutputStream)}.</p>
+     */
+    public String genererCsv(List<Produit> produits) {
+        ByteArrayOutputStream sortie = new ByteArrayOutputStream();
+        ecrireCsv(produits, sortie);
+        return sortie.toString(StandardCharsets.UTF_8);
+    }
+
+    /** Ecrit le CSV dans un flux deja ouvert (celui de la reponse HTTP). */
+    public void ecrireCsv(Collection<Produit> produits, OutputStream sortie) {
+        exportCsv.ecrire(produits, COLONNES_EXPORT, sortie);
+    }
+
+    /** Normalisation du terme saisi : identique pour la liste et l'export. */
+    private String termeDeRecherche(String q) {
+        return q == null ? "" : q.trim();
+    }
+
+    /** Tri de la liste et de l'export : meme whitelist et meme valeur par defaut. */
+    private Sort triValide(String tri, String dir) {
+        String colonne = CHAMPS_TRIABLES.contains(tri) ? tri : TRI_DEFAUT;
+        Sort.Direction sens = "desc".equalsIgnoreCase(dir) ? Sort.Direction.DESC : Sort.Direction.ASC;
+        return Sort.by(sens, colonne);
     }
 
     /** Fournisseurs actifs proposes dans les formulaires (US-06, US-07). */

@@ -121,6 +121,25 @@ class ExportCsvServiceTest {
     }
 
     @Test
+    @DisplayName("Une formule est prefixee par une apostrophe pour ne pas etre executee par Excel")
+    void injectionFormuleNeutralisee() {
+        assertThat(ExportCsvService.echapper("=1+1")).isEqualTo("'=1+1");
+        assertThat(ExportCsvService.echapper("+1+1")).isEqualTo("'+1+1");
+        assertThat(ExportCsvService.echapper("@SUM(A1)")).isEqualTo("'@SUM(A1)");
+        assertThat(ExportCsvService.echapper("\t=1+1")).isEqualTo("'\t=1+1");
+        // Le tiret d'un nombre negatif reste un nombre, pas une formule.
+        assertThat(ExportCsvService.echapper("-5,00")).isEqualTo("-5,00");
+        assertThat(ExportCsvService.echapper("-1+1")).isEqualTo("'-1+1");
+    }
+
+    @Test
+    @DisplayName("Une formule contenant des guillemets et un separateur reste correctement echappee")
+    void injectionFormuleEtSeparateur() {
+        assertThat(ExportCsvService.echapper("=HYPERLINK(\"http://x;a\")"))
+                .isEqualTo("\"'=HYPERLINK(\"\"http://x;a\"\")\"");
+    }
+
+    @Test
     @DisplayName("Une valeur nulle produit une cellule vide, jamais une exception")
     void valeurNulle() {
         List<ColonneCsv<Ligne>> avecNull = List.of(ColonneCsv.de("Nom", l -> null));

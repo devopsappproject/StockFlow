@@ -1,11 +1,14 @@
 package ma.isga.stockflow.controller;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import ma.isga.stockflow.dto.ProduitForm;
 import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.ProduitService;
+import ma.isga.stockflow.service.export.ExportCsvService;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,6 +21,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -36,9 +43,11 @@ public class ProduitController {
     private static final int FENETRE_PAGINATION = 2;
 
     private final ProduitService service;
+    private final ExportCsvService exportCsv;
 
-    public ProduitController(ProduitService service) {
+    public ProduitController(ProduitService service, ExportCsvService exportCsv) {
         this.service = service;
+        this.exportCsv = exportCsv;
     }
 
     @GetMapping
@@ -59,10 +68,45 @@ public class ProduitController {
         model.addAttribute("produits", pageProduits.getContent());
         model.addAttribute("tri", tri);
         model.addAttribute("dir", dir);
+        // "sens" est l'alias utilise par le lien d'export, "dir" par la liste.
+        model.addAttribute("sens", dir);
         model.addAttribute("taille", size);
         model.addAttribute("numerosPage", numerosDePage(pageProduits));
 
         return "produits/liste";
+    }
+
+    // ---------- Export CSV (SAD-38) ----------
+
+    /**
+     * Telecharge les produits correspondant aux filtres actifs de la liste.
+     * Route litterale declaree avant les routes a variable pour ne pas etre
+     * interpretee comme une route d'element.
+     *
+     * <p>Les parametres sont les memes que ceux de {@link #liste} (recherche,
+     * archives, tri, sens), sauf la pagination : l'export contient tout ce que
+     * l'utilisateur voit, sur toutes les pages.</p>
+     */
+    @GetMapping("/export.csv")
+    public void exporterCsv(@RequestParam(required = false) String recherche,
+                            @RequestParam(defaultValue = "false") boolean archives,
+                            @RequestParam(defaultValue = ProduitService.TRI_DEFAUT) String tri,
+                            @RequestParam(required = false) String dir,
+                            @RequestParam(required = false) String sens,
+                            HttpServletResponse response) throws IOException {
+
+        String direction = sens == null || sens.isBlank() ? dir : sens;
+        List<Produit> produits = service.listerPourExport(recherche, archives, tri, direction);
+
+        // Nom construit cote serveur : jamais de donnee saisie par l'utilisateur.
+        String nomFichier = "produits-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + ".csv";
+        response.setContentType(exportCsv.typeContenu());
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, exportCsv.enteteContentDisposition(nomFichier));
+
+        // La liste est deja chargee (fournisseurs inclus) dans la transaction du
+        // service : l'ecriture se fait ensuite ligne par ligne dans la reponse.
+        service.ecrireCsv(produits, response.getOutputStream());
     }
 
     // ---------- Creation (US-06) ----------
