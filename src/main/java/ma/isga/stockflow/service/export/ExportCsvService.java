@@ -14,6 +14,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -49,6 +50,12 @@ public class ExportCsvService {
 
     /** Caracteres qui obligent a entourer la valeur de guillemets. */
     private static final char[] CARACTERES_A_PROTEGER = {SEPARATEUR, '"', '\n', '\r'};
+
+    /** Debuts de formule que Excel interprete a l'ouverture (injection CSV). */
+    private static final char[] DEBUTS_DE_FORMULE = {'=', '+', '-', '@'};
+
+    /** Un montant negatif reste un nombre lisible par Excel, pas une formule. */
+    private static final Pattern NOMBRE = Pattern.compile("-?\\d+(?:[.,]\\d+)?");
 
     /** Horodatage du nom de fichier : stockflow_<module>_AAAAMMJJ_HHmm.csv */
     private static final DateTimeFormatter HORODATAGE_FICHIER =
@@ -115,15 +122,50 @@ public class ExportCsvService {
      * Protege une valeur selon le RFC 4180 : si elle contient un separateur,
      * un guillemet ou un saut de ligne, elle est entouree de guillemets et ses
      * guillemets internes sont doubles.
+     *
+     * <p>Avant l'echappement, une valeur qui commence par un caractere de
+     * formule ({@code =}, {@code +}, {@code -}, {@code @}) est prefixee par
+     * une apostrophe : sinon Excel executerait la formule a l'ouverture du
+     * fichier. Les nombres (y compris negatifs) sont laisses tels quels.</p>
      */
     public static String echapper(String valeur) {
         if (valeur == null || valeur.isEmpty()) {
             return "";
         }
-        if (!doitEtreProtegee(valeur)) {
+        String securisee = securiserContreFormules(valeur);
+        if (!doitEtreProtegee(securisee)) {
+            return securisee;
+        }
+        return '"' + securisee.replace("\"", "\"\"") + '"';
+    }
+
+    /**
+     * Neutralise une injection de formule : toute valeur texte commencant par
+     * {@code =}, {@code +}, {@code -} ou {@code @} (eventuellement apres des
+     * espaces ou une tabulation) recoit une apostrophe. Un nombre restant un
+     * nombre, les montants negatifs ne sont pas touches.
+     */
+    public static String securiserContreFormules(String valeur) {
+        if (valeur == null || valeur.isEmpty()) {
+            return "";
+        }
+        int debut = 0;
+        while (debut < valeur.length()
+                && (Character.isWhitespace(valeur.charAt(debut)) || Character.isSpaceChar(valeur.charAt(debut)))) {
+            debut++;
+        }
+        if (debut == valeur.length()) {
             return valeur;
         }
-        return '"' + valeur.replace("\"", "\"\"") + '"';
+        char premier = valeur.charAt(debut);
+        boolean dangereux = false;
+        for (char caractere : DEBUTS_DE_FORMULE) {
+            if (premier == caractere && (premier != '-' || !NOMBRE.matcher(valeur).matches())) {
+                dangereux = true;
+                break;
+            }
+        }
+        return dangereux ? "'" + valeur : valeur;
     }
 
     private static boolean doitEtreProtegee(String valeur) {

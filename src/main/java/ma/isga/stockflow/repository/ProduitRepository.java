@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -68,4 +69,29 @@ public interface ProduitRepository extends JpaRepository<Produit, Long> {
             """)
     Page<Produit> rechercher(@Param("q") String q, @Param("archive") boolean archive,
                              Pageable pageable);
+
+    /**
+     * Meme recherche que {@link #rechercher(String, boolean, Pageable)}, mais
+     * sans pagination : utilisee par l'export CSV (SAD-38) pour exporter
+     * exactement les produits correspondant aux filtres actifs.
+     *
+     * <p>Le {@link EntityGraph} charge le fournisseur avec la requete pour
+     * eviter le probleme N+1 : chaque ligne exportee lit le nom du
+     * fournisseur.</p>
+     *
+     * @param archive false = produits actifs, true = produits archives
+     * @param q       terme de recherche (chaine vide = tous les produits)
+     * @param sort    tri applique (colonnes validated par le service)
+     */
+    @EntityGraph(attributePaths = "fournisseur")
+    @Query("""
+            select p from Produit p
+            left join p.fournisseur f
+            where p.archive = :archive
+              and (lower(p.nom) like lower(concat('%', :q, '%'))
+                or lower(p.reference) like lower(concat('%', :q, '%'))
+                or lower(f.nom) like lower(concat('%', :q, '%')))
+            """)
+    List<Produit> rechercherTous(@Param("archive") boolean archive,
+                                 @Param("q") String q, Sort sort);
 }
