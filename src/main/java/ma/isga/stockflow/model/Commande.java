@@ -36,6 +36,9 @@ public class Commande {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal montant = BigDecimal.ZERO;
 
+    @Column(name = "motif_annulation", length = 500)
+    private String motifAnnulation;
+
     @OneToMany(mappedBy = "commande", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<LigneCommande> lignes = new ArrayList<>();
@@ -76,6 +79,9 @@ public class Commande {
 
     public BigDecimal getMontant() { return montant; }
     public void setMontant(BigDecimal montant) { this.montant = montant; }
+
+    public String getMotifAnnulation() { return motifAnnulation; }
+    public void setMotifAnnulation(String motifAnnulation) { this.motifAnnulation = motifAnnulation; }
 
     public List<LigneCommande> getLignes() { return lignes; }
     public void setLignes(List<LigneCommande> lignes) { this.lignes = lignes; }
