@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Journal des exports')}">
+</head>
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('exports')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> / Administration
+                    </div>
+                    <h1 class="page-title">Journal des exports</h1>
+                    <p class="page-subtitle">
+                        Trace de chaque export de donnees, conservee au moins
+                        <span th:text="${moisConservation} + ' mois'">12 mois</span>.
+                    </p>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <p class="small muted">
+                <span th:text="${resultat.totalElements}">0</span> export(s) enregistre(s).
+            </p>
+
+            <div class="table-wrap">
+                <table class="data">
+                    <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Utilisateur</th>
+                        <th>Module</th>
+                        <th>Lignes exportees</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="trace : ${resultat.content}">
+                        <td th:text="${#temporals.format(trace.date, 'dd/MM/yyyy HH:mm')}"></td>
+                        <td th:text="${trace.utilisateur}"></td>
+                        <td th:text="${trace.module}"></td>
+                        <td th:text="${trace.nombreLignes}"></td>
+                    </tr>
+                    <tr th:if="${resultat.empty}">
+                        <td colspan="4">
+                            <div class="empty">
+                                <div class="empty-title">Aucun export enregistre</div>
+                                <div class="small">Les exports realises apparaissent ici des leur execution.</div>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="toolbar" th:if="${resultat.totalPages > 1}">
+                <a class="btn btn-outline" th:if="${resultat.hasPrevious()}"
+                   th:href="@{/administration/exports(page=${resultat.number - 1})}">Precedent</a>
+                <span class="spacer"></span>
+                <span class="small muted"
+                      th:text="${resultat.number + 1} + ' / ' + ${resultat.totalPages}">1 / 1</span>
+                <span class="spacer"></span>
+                <a class="btn btn-outline" th:if="${resultat.hasNext()}"
+                   th:href="@{/administration/exports(page=${resultat.number + 1})}">Suivant</a>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

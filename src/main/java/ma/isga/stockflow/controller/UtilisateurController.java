@@ -5,6 +5,7 @@ import ma.isga.stockflow.dto.UtilisateurForm;
 import ma.isga.stockflow.model.Role;
 import ma.isga.stockflow.model.Utilisateur;
 import ma.isga.stockflow.service.MetierException;
+import ma.isga.stockflow.service.JournalExportService;
 import ma.isga.stockflow.service.PolitiqueMotDePasse;
 import ma.isga.stockflow.service.UtilisateurService;
 import ma.isga.stockflow.service.export.ColonneCsv;
@@ -51,10 +52,13 @@ public class UtilisateurController {
 
     private final UtilisateurService service;
     private final ExportCsvService export;
+    private final JournalExportService journalExport;
 
-    public UtilisateurController(UtilisateurService service, ExportCsvService export) {
+    public UtilisateurController(UtilisateurService service, ExportCsvService export,
+                                 JournalExportService journalExport) {
         this.service = service;
         this.export = export;
+        this.journalExport = journalExport;
     }
 
     @ModelAttribute("roles")
@@ -91,17 +95,26 @@ public class UtilisateurController {
      */
     @GetMapping("/export")
     public ResponseEntity<StreamingResponseBody> exporter(
-            @RequestParam(required = false) String recherche) {
+            @RequestParam(required = false) String recherche,
+            Authentication auth) {
 
         List<Utilisateur> comptes = service.rechercher(recherche);
         String nomFichier = export.nomFichier("utilisateurs");
+        String utilisateur = nomUtilisateur(auth);
 
-        StreamingResponseBody corps = sortie -> export.ecrire(comptes, COLONNES_EXPORT, sortie);
+        StreamingResponseBody corps = sortie -> {
+            export.ecrire(comptes, COLONNES_EXPORT, sortie);
+            journalExport.enregistrer(utilisateur, "utilisateurs", comptes.size());
+        };
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, export.typeContenu())
                 .header(HttpHeaders.CONTENT_DISPOSITION, export.enteteContentDisposition(nomFichier))
                 .body(corps);
+    }
+
+    private String nomUtilisateur(Authentication auth) {
+        return auth == null ? "inconnu" : auth.getName();
     }
 
     // ---------- Creation ----------
