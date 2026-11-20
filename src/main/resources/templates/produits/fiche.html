@@ -133,13 +133,9 @@
                 <p class="small muted" style="margin:0" th:if="${#lists.isEmpty(alertes)}">
                     Aucune alerte active.
                 </p>
-                <ul th:unless="${#lists.isEmpty(alertes)}">
-                    <li th:each="alerte : ${alertes}" th:text="${alerte}"></li>
+                <ul th:unless="${#lists.isEmpty(alertes)}" style="margin:0;padding-left:18px">
+                    <li th:each="alerte : ${alertes}" th:text="${alerte.message}"></li>
                 </ul>
-                <!-- L'ecran /alertes n'existe pas encore (US-24/25) : pas de lien mort. -->
-                <p class="small muted" style="margin:8px 0 0">
-                    Le suivi des alertes sera disponible avec les US-24/25.
-                </p>
             </div>
 
             <!-- ---------- Derniers mouvements ---------- -->

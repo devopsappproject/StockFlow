@@ -1,6 +1,7 @@
 package ma.isga.stockflow.service;
 
 import ma.isga.stockflow.dto.ProduitForm;
+import ma.isga.stockflow.model.AlerteStock;
 import ma.isga.stockflow.model.Fournisseur;
 import ma.isga.stockflow.model.MouvementStock;
 import ma.isga.stockflow.model.Produit;
@@ -70,13 +71,16 @@ public class ProduitService {
     private final FournisseurRepository fournisseurs;
     private final ExportCsvService exportCsv;
     private final MouvementStockRepository mouvements;
+    private final AlerteStockService alertes;
 
     public ProduitService(ProduitRepository repository, FournisseurRepository fournisseurs,
-                          ExportCsvService exportCsv, MouvementStockRepository mouvements) {
+                          ExportCsvService exportCsv, MouvementStockRepository mouvements,
+                          AlerteStockService alertes) {
         this.repository = repository;
         this.fournisseurs = fournisseurs;
         this.exportCsv = exportCsv;
         this.mouvements = mouvements;
+        this.alertes = alertes;
     }
 
     /** Recherche des produits actifs (raccourci utilise par les autres modules). */
@@ -195,6 +199,11 @@ public class ProduitService {
     @Transactional(readOnly = true)
     public List<MouvementStock> derniersMouvements(Long produitId) {
         return mouvements.findTop10ByProduitIdOrderByDateDesc(produitId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AlerteStock> alertesNonResolues(Long produitId) {
+        return alertes.alertesNonResolues(produitId);
     }
 
     /**
