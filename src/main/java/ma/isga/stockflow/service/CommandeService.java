@@ -20,7 +20,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.BufferedWriter;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -52,6 +58,13 @@ public class CommandeService {
             ColonneCsv.de("Montant total", c -> FormatCsv.montant(c.getMontant())),
             ColonneCsv.de("Créée par", c -> FormatCsv.texte(c.getCreePar())));
 
+    public static final List<ColonneCsv<LigneCommande>> COLONNES_DETAIL_EXPORT = List.of(
+            ColonneCsv.de("Référence produit",
+                    l -> l.getProduit() == null ? "" : FormatCsv.texte(l.getProduit().getReference())),
+            ColonneCsv.de("Nom", l -> FormatCsv.texte(l.getDesignation())),
+            ColonneCsv.de("Quantité commandée", l -> FormatCsv.entier(l.getQuantite())),
+            ColonneCsv.de("Prix unitaire", l -> FormatCsv.montant(l.getPrixUnitaire())),
+            ColonneCsv.de("Sous-total", l -> FormatCsv.montant(l.getTotalLigne())));
     private final CommandeRepository commandes;
     private final FournisseurRepository fournisseurs;
     private final ProduitRepository produits;
@@ -87,6 +100,45 @@ public class CommandeService {
 
     public void ecrireCsv(Collection<Commande> commandesAExporter, OutputStream sortie) {
         exportCsv.ecrire(commandesAExporter, COLONNES_EXPORT, sortie);
+    }
+
+    public void ecrireDetailCsv(Commande commande, OutputStream sortie) {
+        Writer writer = new BufferedWriter(new OutputStreamWriter(sortie, StandardCharsets.UTF_8), 8192);
+        try {
+            writer.write(ExportCsvService.BOM);
+            ecrireMeta(writer, "Numéro", FormatCsv.texte(commande.getNumero()));
+            ecrireMeta(writer, "Date", FormatCsv.jour(commande.getDateCommande()));
+            ecrireMeta(writer, "Fournisseur",
+                    commande.getFournisseur() == null ? "" : FormatCsv.texte(commande.getFournisseur().getNom()));
+            ecrireMeta(writer, "Statut",
+                    commande.getStatut() == null ? "" : FormatCsv.texte(commande.getStatut().getLibelle()));
+            ecrireMeta(writer, "Montant total", FormatCsv.montant(commande.getMontant()));
+            writer.write(ExportCsvService.FIN_DE_LIGNE);
+            ecrireLigneCsv(writer, COLONNES_DETAIL_EXPORT.stream().map(ColonneCsv::entete).toList());
+            for (LigneCommande ligne : commande.getLignes()) {
+                ecrireLigneCsv(writer, COLONNES_DETAIL_EXPORT.stream().map(c -> c.extraire(ligne)).toList());
+            }
+            writer.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Echec de l'ecriture de l'export CSV.", e);
+        }
+    }
+
+    private void ecrireMeta(Writer writer, String libelle, String valeur) throws IOException {
+        writer.write(ExportCsvService.echapper(libelle));
+        writer.write(ExportCsvService.SEPARATEUR);
+        writer.write(ExportCsvService.echapper(valeur == null ? "" : valeur));
+        writer.write(ExportCsvService.FIN_DE_LIGNE);
+    }
+
+    private void ecrireLigneCsv(Writer writer, List<String> valeurs) throws IOException {
+        for (int i = 0; i < valeurs.size(); i++) {
+            if (i > 0) {
+                writer.write(ExportCsvService.SEPARATEUR);
+            }
+            writer.write(ExportCsvService.echapper(valeurs.get(i)));
+        }
+        writer.write(ExportCsvService.FIN_DE_LIGNE);
     }
 
     public Commande detail(Long id) {
