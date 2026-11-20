@@ -8,6 +8,7 @@ import ma.isga.stockflow.model.Commande;
 import ma.isga.stockflow.model.StatutCommande;
 import ma.isga.stockflow.repository.FournisseurRepository;
 import ma.isga.stockflow.service.CommandeService;
+import ma.isga.stockflow.service.JournalExportService;
 import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.export.ExportCsvService;
 import org.springframework.data.domain.Sort;
@@ -39,12 +40,14 @@ public class CommandeController {
     private final CommandeService service;
     private final FournisseurRepository fournisseurs;
     private final ExportCsvService exportCsv;
+    private final JournalExportService journalExport;
 
     public CommandeController(CommandeService service, FournisseurRepository fournisseurs,
-                             ExportCsvService exportCsv) {
+                             ExportCsvService exportCsv, JournalExportService journalExport) {
         this.service = service;
         this.fournisseurs = fournisseurs;
         this.exportCsv = exportCsv;
+        this.journalExport = journalExport;
     }
 
     @GetMapping
@@ -69,13 +72,15 @@ public class CommandeController {
                             @RequestParam(required = false) Long fournisseurId,
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
-                            HttpServletResponse response) throws IOException {
+                            HttpServletResponse response,
+                            Principal principal) throws IOException {
         List<Commande> commandes = service.listerPourExport(statut, fournisseurId, debut, fin);
         String nomFichier = exportCsv.nomFichier("commandes");
         response.setContentType(exportCsv.typeContenu());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, exportCsv.enteteContentDisposition(nomFichier));
         service.ecrireCsv(commandes, response.getOutputStream());
+        journalExport.enregistrer(nomUtilisateur(principal), "commandes", commandes.size());
     }
 
     @GetMapping("/{id}")
@@ -86,13 +91,16 @@ public class CommandeController {
     }
 
     @GetMapping("/{id}/export.csv")
-    public void exporterDetailCsv(@PathVariable Long id, HttpServletResponse response) throws IOException {
+    public void exporterDetailCsv(@PathVariable Long id, HttpServletResponse response,
+                                  Principal principal) throws IOException {
         Commande commande = service.detail(id);
         String nomFichier = exportCsv.nomFichier("commande-" + commande.getNumero());
         response.setContentType(exportCsv.typeContenu());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, exportCsv.enteteContentDisposition(nomFichier));
         service.ecrireDetailCsv(commande, response.getOutputStream());
+        journalExport.enregistrer(nomUtilisateur(principal),
+                "commande-" + commande.getNumero(), commande.getLignes().size());
     }
 
     @GetMapping("/nouveau")
@@ -225,6 +233,10 @@ public class CommandeController {
             }
             return "redirect:/commandes/" + id;
         }
+    }
+
+    private String nomUtilisateur(Principal principal) {
+        return principal == null ? "inconnu" : principal.getName();
     }
 
     private String commanderNonModifiable(Commande commande, RedirectAttributes redirect) {

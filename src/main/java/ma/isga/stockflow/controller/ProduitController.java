@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import ma.isga.stockflow.dto.ProduitForm;
 import ma.isga.stockflow.model.Produit;
+import ma.isga.stockflow.service.JournalExportService;
 import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.ProduitService;
 import ma.isga.stockflow.service.export.ExportCsvService;
@@ -23,6 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.Principal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -44,10 +46,13 @@ public class ProduitController {
 
     private final ProduitService service;
     private final ExportCsvService exportCsv;
+    private final JournalExportService journalExport;
 
-    public ProduitController(ProduitService service, ExportCsvService exportCsv) {
+    public ProduitController(ProduitService service, ExportCsvService exportCsv,
+                             JournalExportService journalExport) {
         this.service = service;
         this.exportCsv = exportCsv;
+        this.journalExport = journalExport;
     }
 
     @GetMapping
@@ -93,7 +98,8 @@ public class ProduitController {
                             @RequestParam(defaultValue = ProduitService.TRI_DEFAUT) String tri,
                             @RequestParam(required = false) String dir,
                             @RequestParam(required = false) String sens,
-                            HttpServletResponse response) throws IOException {
+                            HttpServletResponse response,
+                            Principal principal) throws IOException {
 
         String direction = sens == null || sens.isBlank() ? dir : sens;
         List<Produit> produits = service.listerPourExport(recherche, archives, tri, direction);
@@ -107,6 +113,7 @@ public class ProduitController {
         // La liste est deja chargee (fournisseurs inclus) dans la transaction du
         // service : l'ecriture se fait ensuite ligne par ligne dans la reponse.
         service.ecrireCsv(produits, response.getOutputStream());
+        journalExport.enregistrer(nomUtilisateur(principal), "produits", produits.size());
     }
 
     // ---------- Creation (US-06) ----------
@@ -247,6 +254,10 @@ public class ProduitController {
             redirect.addFlashAttribute("messageErreur", e.getMessage());
         }
         return "redirect:/produits";
+    }
+
+    private String nomUtilisateur(Principal principal) {
+        return principal == null ? "inconnu" : principal.getName();
     }
 
     /** Fenetre de numeros de page autour de la page courante (evite d'en afficher des milliers). */
