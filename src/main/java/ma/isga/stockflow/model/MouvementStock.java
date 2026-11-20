@@ -2,8 +2,11 @@ package ma.isga.stockflow.model;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
+@Table(indexes = @Index(name = "idx_mouvement_produit_date", columnList = "produit_id, date"))
 public class MouvementStock {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -35,4 +38,14 @@ public class MouvementStock {
     public String getMotif() { return motif; }
     public String getUtilisateur() { return utilisateur; }
     public Instant getDate() { return date; }
+
+    /**
+     * Date convertie dans le fuseau du serveur pour l'affichage
+     * ({@code dd/MM/yyyy HH:mm} dans la fiche produit). Un {@link Instant}
+     * seul ne porte pas d'heure locale : cette propriete de presentation
+     * evite toute ambiguite dans la vue.
+     */
+    public LocalDateTime getDateLocale() {
+        return date == null ? null : LocalDateTime.ofInstant(date, ZoneId.systemDefault());
+    }
 }

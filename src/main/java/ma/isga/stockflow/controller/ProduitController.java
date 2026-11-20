@@ -143,6 +143,33 @@ public class ProduitController {
         }
     }
 
+    // ---------- Fiche detaillee (US-10 / SAD-10) ----------
+
+    /**
+     * Fiche d'un produit : informations, stock, fournisseur, alertes et
+     * 10 derniers mouvements. Route declaree apres les routes litterales
+     * ({@code /nouveau}, {@code /export.csv}) pour eviter tout conflit.
+     *
+     * <p>Les alertes (US-24/25) ne sont pas encore livre : la liste est donc
+     * vide, ce qui affiche l'etat vide de la vue. A brancher ici des que
+     * AlerteStock et son repository existeront.</p>
+     */
+    @GetMapping("/{id}")
+    public String fiche(@PathVariable Long id, Model model, RedirectAttributes redirect) {
+        try {
+            Produit produit = service.parId(id);
+
+            model.addAttribute("pageActive", "produits");
+            model.addAttribute("produit", produit);
+            model.addAttribute("mouvements", service.derniersMouvements(id));
+            model.addAttribute("alertes", List.of());
+            return "produits/fiche";
+        } catch (MetierException e) {
+            redirect.addFlashAttribute("messageErreur", e.getMessage());
+            return "redirect:/produits";
+        }
+    }
+
     // ---------- Modification (US-07) ----------
 
     @GetMapping("/{id}/modifier")

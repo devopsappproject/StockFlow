@@ -136,7 +136,9 @@
                         <td class="mono" th:text="${p.reference}">REF-000</td>
 
                         <td>
-                            <span class="cell-user-name" th:text="${p.nom}">Produit</span>
+                            <!-- La fiche detaillee (US-10) s'ouvre en cliquant sur le nom. -->
+                            <a class="cell-user-name" th:text="${p.nom}"
+                               th:href="@{/produits/{id}(id=${p.id})}">Produit</a>
                         </td>
 
                         <td class="muted"
@@ -162,6 +164,9 @@
                         </td>
 
                         <td class="actions">
+                            <a class="btn btn-sm btn-outline"
+                               th:href="@{/produits/{id}(id=${p.id})}">Voir</a>
+
                             <a class="btn btn-sm btn-outline"
                                th:if="${!archives and !p.archive}"
                                th:href="@{/produits/{id}/modifier(id=${p.id})}">Modifier</a>

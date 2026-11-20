@@ -2,8 +2,10 @@ package ma.isga.stockflow;
 
 import ma.isga.stockflow.dto.ProduitForm;
 import ma.isga.stockflow.model.Fournisseur;
+import ma.isga.stockflow.model.MouvementStock;
 import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.repository.FournisseurRepository;
+import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
 import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.ProduitService;
@@ -13,9 +15,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,6 +36,7 @@ class ProduitServiceTest {
     @Autowired private ProduitService service;
     @Autowired private ProduitRepository produits;
     @Autowired private FournisseurRepository fournisseurs;
+    @Autowired private MouvementStockRepository mouvements;
 
     private Fournisseur atlas;
     private Fournisseur nova;
@@ -38,6 +44,8 @@ class ProduitServiceTest {
 
     @BeforeEach
     void initialiser() {
+        // Les mouvements referencent les produits : ils sont supprimes d'abord.
+        mouvements.deleteAll();
         produits.deleteAll();
         fournisseurs.deleteAll();
 
@@ -466,5 +474,64 @@ class ProduitServiceTest {
                 .isInstanceOf(MetierException.class)
                 .hasMessageContaining("reactivez-le");
         assertThat(service.parId(clavier.getId()).getNom()).isEqualTo("Clavier mecanique");
+    }
+
+    // ---------- Fiche detaillee (US-10 / SAD-10) ----------
+
+    @Test
+    @DisplayName("parId charge le produit avec son fournisseur")
+    void parIdChargeLeFournisseur() {
+        Produit charge = service.parId(clavier.getId());
+
+        assertThat(charge.getReference()).isEqualTo("REF-001");
+        assertThat(charge.getFournisseur()).isNotNull();
+        assertThat(charge.getFournisseur().getNom()).isEqualTo("Atlas Fournitures");
+    }
+
+    @Test
+    @DisplayName("parId leve une erreur metier pour un identifiant inconnu")
+    void parIdInconnuLeveUneErreur() {
+        assertThatThrownBy(() -> service.parId(999_999L))
+                .isInstanceOf(MetierException.class)
+                .hasMessage("Produit introuvable.");
+    }
+
+    @Test
+    @DisplayName("La valeur du stock est le prix multiplie par la quantite")
+    void valeurStockCalculee() {
+        assertThat(clavier.getValeurStock()).isEqualByComparingTo("14695.80");
+    }
+
+    @Test
+    @DisplayName("Sans mouvement, la fiche renvoie une liste vide")
+    void derniersMouvementsVide() {
+        assertThat(service.derniersMouvements(clavier.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("derniersMouvements renvoie 10 elements maximum, tries du plus recent au plus ancien")
+    void derniersMouvementsLimitesEtTries() {
+        // La date n'a pas de setter : elle est fixee par reflection pour maitriser l'ordre.
+        for (int jour = 1; jour <= 12; jour++) {
+            MouvementStock mouvement = new MouvementStock(
+                    clavier, jour, jour % 2 == 0 ? "SORTIE" : "ENTREE",
+                    "Motif " + jour, "gestionnaire");
+            ReflectionTestUtils.setField(mouvement, "date",
+                    Instant.parse("2026-01-%02dT10:00:00Z".formatted(jour)));
+            mouvements.saveAndFlush(mouvement);
+        }
+        MouvementStock autre = new MouvementStock(
+                creer("REF-099", "Autre produit", "10.00", 5, 1, atlas),
+                1, "ENTREE", "Motif autre produit", "admin");
+        ReflectionTestUtils.setField(autre, "date", Instant.parse("2026-02-01T10:00:00Z"));
+        mouvements.saveAndFlush(autre);
+
+        List<MouvementStock> resultat = service.derniersMouvements(clavier.getId());
+
+        assertThat(resultat).hasSize(10);
+        assertThat(resultat).extracting(MouvementStock::getMotif)
+                .containsExactly("Motif 12", "Motif 11", "Motif 10", "Motif 9", "Motif 8",
+                        "Motif 7", "Motif 6", "Motif 5", "Motif 4", "Motif 3")
+                .doesNotContain("Motif autre produit");
     }
 }

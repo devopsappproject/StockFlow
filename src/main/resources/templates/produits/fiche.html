@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Fiche produit')}">
+    <title>Fiche produit - StockFlow</title>
+</head>
+
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('produits')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <!-- ---------- En-tete ---------- -->
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> /
+                        <a th:href="@{/produits}">Produits</a> /
+                        <span th:text="${produit.reference}">REF-000</span>
+                    </div>
+                    <h1 class="page-title">
+                        <span th:text="${produit.nom}">Produit</span>
+                        <span class="badge badge-neutral" th:if="${produit.archive}"
+                              style="margin-left:8px;vertical-align:middle">Archivé</span>
+                    </h1>
+                    <p class="page-subtitle"
+                       th:text="'Fiche détaillée du produit ' + ${produit.reference} + '.'">
+                        Fiche détaillée du produit.
+                    </p>
+                </div>
+
+                <div class="flex gap-8">
+                    <a class="btn btn-outline"
+                       th:if="${!produit.archive}"
+                       th:href="@{/produits/{id}/modifier(id=${produit.id})}">Modifier</a>
+
+                    <form class="inline-form" method="post" th:if="${!produit.archive}"
+                          th:action="@{/produits/{id}/archiver(id=${produit.id})}"
+                          onsubmit="return confirm('Archiver ce produit ?');">
+                        <button class="btn btn-danger" type="submit">Archiver</button>
+                    </form>
+
+                    <form class="inline-form" method="post" th:if="${produit.archive}"
+                          th:action="@{/produits/{id}/reactiver(id=${produit.id})}">
+                        <button class="btn btn-outline" type="submit">Réactiver</button>
+                    </form>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <!-- ---------- Bandeau de seuil ---------- -->
+            <div class="alert alert-warning" th:if="${produit.estSousSeuil()}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 9v4"></path><path d="M12 17h.01"></path>
+                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
+                </svg>
+                <span th:text="'Stock sous le seuil d’alerte : ' + ${produit.stockActuel}
+                               + ' unité(s) disponible(s) pour un seuil de ' + ${produit.seuil} + '.'">
+                    Stock sous le seuil d’alerte.
+                </span>
+            </div>
+
+            <!-- ---------- Informations ---------- -->
+            <div class="card card-pad" style="margin-bottom:16px">
+                <h2 class="card-title" style="margin-bottom:16px">Informations</h2>
+                <div class="form-grid">
+
+                    <div class="field">
+                        <div class="label">Référence</div>
+                        <div class="mono" th:text="${produit.reference}">REF-000</div>
+                    </div>
+
+                    <div class="field">
+                        <div class="label">Fournisseur</div>
+                        <div th:text="${produit.fournisseur != null} ? ${produit.fournisseur.nom} : '—'">—</div>
+                    </div>
+
+                    <div class="field">
+                        <div class="label">Prix unitaire</div>
+                        <div class="mono"
+                             th:text="${#numbers.formatDecimal(produit.prix, 1, 'WHITESPACE', 2, 'COMMA')} + ' MAD'">
+                            0,00 MAD
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <div class="label">Valeur du stock</div>
+                        <div class="mono"
+                             th:text="${#numbers.formatDecimal(produit.valeurStock, 1, 'WHITESPACE', 2, 'COMMA')} + ' MAD'">
+                            0,00 MAD
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <div class="label">Stock actuel</div>
+                        <div>
+                            <span th:text="${produit.stockActuel}">0</span>
+                            <span class="badge badge-red" th:if="${produit.estSousSeuil()}">
+                                <span class="dot"></span>Sous le seuil
+                            </span>
+                            <span class="badge badge-green" th:unless="${produit.estSousSeuil()}">
+                                <span class="dot"></span>Normal
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <div class="label">Seuil d’alerte</div>
+                        <div th:text="${produit.seuil}">0</div>
+                    </div>
+
+                    <div class="field span-2">
+                        <div class="label">Description</div>
+                        <div th:text="${#strings.isEmpty(produit.description)} ? 'Aucune description' : ${produit.description}">
+                            Aucune description
+                        </div>
+                    </div>
+
+                    <!-- Les dates de creation / modification ne sont pas portees par
+                         l'entite Produit (SAD-6) : a afficher ici des qu'elles existeront. -->
+
+                </div>
+            </div>
+
+            <!-- ---------- Alertes ---------- -->
+            <div class="card card-pad" style="margin-bottom:16px">
+                <h2 class="card-title" style="margin-bottom:12px">Alertes</h2>
+                <p class="small muted" style="margin:0" th:if="${#lists.isEmpty(alertes)}">
+                    Aucune alerte active.
+                </p>
+                <ul th:unless="${#lists.isEmpty(alertes)}">
+                    <li th:each="alerte : ${alertes}" th:text="${alerte}"></li>
+                </ul>
+                <!-- L'ecran /alertes n'existe pas encore (US-24/25) : pas de lien mort. -->
+                <p class="small muted" style="margin:8px 0 0">
+                    Le suivi des alertes sera disponible avec les US-24/25.
+                </p>
+            </div>
+
+            <!-- ---------- Derniers mouvements ---------- -->
+            <div class="card card-pad" style="margin-bottom:16px">
+                <div class="flex" style="align-items:center;justify-content:space-between;margin-bottom:12px">
+                    <h2 class="card-title" style="margin:0">Derniers mouvements</h2>
+                    <span class="small muted">10 maximum, du plus récent au plus ancien</span>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Quantité</th>
+                            <th>Motif</th>
+                            <th>Utilisateur</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="m : ${mouvements}">
+                            <td class="muted small nowrap"
+                                th:text="${#temporals.format(m.dateLocale, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${m.type == 'ENTREE'} ? 'badge-green' : (${m.type == 'SORTIE'} ? 'badge-red' : 'badge-neutral')">
+                                    <span class="dot"></span>
+                                    <span th:text="${m.type}">ENTREE</span>
+                                </span>
+                            </td>
+                            <td class="mono"
+                                th:text="${m.quantite > 0 ? '+' + m.quantite : m.quantite}">+0</td>
+                            <td th:text="${#strings.isEmpty(m.motif)} ? '—' : ${m.motif}">—</td>
+                            <td th:text="${m.utilisateur}">admin</td>
+                        </tr>
+
+                        <tr th:if="${#lists.isEmpty(mouvements)}">
+                            <td colspan="5">
+                                <div class="empty">
+                                    <div class="empty-icon">
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                                             stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                             stroke-linejoin="round">
+                                            <path d="M3 12h4l3-8 4 16 3-8h4"></path>
+                                        </svg>
+                                    </div>
+                                    <div class="empty-title">Aucun mouvement enregistré</div>
+                                    <div class="small">Les entrées et sorties de stock apparaîtront ici.</div>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- L'ecran /mouvements n'existe pas encore (US-17) : texte informatif
+                     plutot qu'un lien mort. A remplacer par un lien quand il sera livre. -->
+                <p class="small muted" style="margin:12px 0 0">
+                    L’historique complet sera disponible avec les mouvements de stock.
+                </p>
+            </div>
+
+            <div class="form-actions" style="border-top:0;margin-top:0;padding-top:0">
+                <a class="btn btn-subtle" th:href="@{/produits}">Retour à la liste</a>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
