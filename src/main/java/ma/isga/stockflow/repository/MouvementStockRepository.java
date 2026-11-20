@@ -13,7 +13,7 @@ import java.util.List;
  * L'index {@code idx_mouvement_produit_date} (voir {@link MouvementStock})
  * couvre exactement cette requete.
  */
-public interface MouvementStockRepository extends JpaRepository<MouvementStock, Long> {
+public interface MouvementStockRepository extends JpaRepository<MouvementStock, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<MouvementStock> {
 
     /** Les 10 derniers mouvements d'un produit, du plus recent au plus ancien. */
     List<MouvementStock> findTop10ByProduitIdOrderByDateDesc(Long produitId);
