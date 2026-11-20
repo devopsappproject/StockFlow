@@ -39,6 +39,9 @@ public class Commande {
     @Column(name = "motif_annulation", length = 500)
     private String motifAnnulation;
 
+    @Column(name = "cree_par", length = 150)
+    private String creePar;
+
     @OneToMany(mappedBy = "commande", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<LigneCommande> lignes = new ArrayList<>();
@@ -82,6 +85,9 @@ public class Commande {
 
     public String getMotifAnnulation() { return motifAnnulation; }
     public void setMotifAnnulation(String motifAnnulation) { this.motifAnnulation = motifAnnulation; }
+
+    public String getCreePar() { return creePar; }
+    public void setCreePar(String creePar) { this.creePar = creePar; }
 
     public List<LigneCommande> getLignes() { return lignes; }
     public void setLignes(List<LigneCommande> lignes) { this.lignes = lignes; }
