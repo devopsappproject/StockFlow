@@ -147,12 +147,7 @@ public class ProduitController {
 
     /**
      * Fiche d'un produit : informations, stock, fournisseur, alertes et
-     * 10 derniers mouvements. Route declaree apres les routes litterales
-     * ({@code /nouveau}, {@code /export.csv}) pour eviter tout conflit.
-     *
-     * <p>Les alertes (US-24/25) ne sont pas encore livre : la liste est donc
-     * vide, ce qui affiche l'etat vide de la vue. A brancher ici des que
-     * AlerteStock et son repository existeront.</p>
+     * 10 derniers mouvements.
      */
     @GetMapping("/{id}")
     public String fiche(@PathVariable Long id, Model model, RedirectAttributes redirect) {
@@ -162,7 +157,7 @@ public class ProduitController {
             model.addAttribute("pageActive", "produits");
             model.addAttribute("produit", produit);
             model.addAttribute("mouvements", service.derniersMouvements(id));
-            model.addAttribute("alertes", List.of());
+            model.addAttribute("alertes", service.alertesNonResolues(id));
             return "produits/fiche";
         } catch (MetierException e) {
             redirect.addFlashAttribute("messageErreur", e.getMessage());

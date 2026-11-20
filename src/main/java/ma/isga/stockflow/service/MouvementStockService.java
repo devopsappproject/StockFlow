@@ -10,15 +10,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class MouvementStockService {
     private final ProduitRepository produits;
     private final MouvementStockRepository mouvements;
+    private final AlerteStockService alertes;
 
-    private final org.springframework.context.ApplicationEventPublisher evenements;
-
-    @org.springframework.beans.factory.annotation.Autowired
     public MouvementStockService(ProduitRepository produits, MouvementStockRepository mouvements,
-                                 org.springframework.context.ApplicationEventPublisher evenements) {
+                                 AlerteStockService alertes) {
         this.produits = produits;
         this.mouvements = mouvements;
-        this.evenements = evenements;
+        this.alertes = alertes;
     }
 
     @Transactional
@@ -47,10 +45,8 @@ public class MouvementStockService {
             throw new MetierException("La quantité dépasse la capacité du stock.");
         }
         produit.setStockActuel(nouveauStock);
-        mouvements.save(new MouvementStock(produit, sortie ? -quantite : quantite, sortie ? "SORTIE" : "ENTREE", motif.trim(), utilisateur));
-        if (sortie) {
-            evenements.publishEvent(new SeuilStockVerifie(produit.getId(), produit.getStockActuel(),
-                    produit.getSeuil(), produit.estSousSeuil()));
-        }
+        mouvements.save(new MouvementStock(produit, sortie ? -quantite : quantite,
+                sortie ? "SORTIE" : "ENTREE", motif.trim(), utilisateur));
+        alertes.verifier(produit);
     }
 }

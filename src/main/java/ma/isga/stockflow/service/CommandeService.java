@@ -57,17 +57,20 @@ public class CommandeService {
     private final ProduitRepository produits;
     private final MouvementStockRepository mouvements;
     private final ExportCsvService exportCsv;
+    private final AlerteStockService alertes;
 
     public CommandeService(CommandeRepository commandes,
                            FournisseurRepository fournisseurs,
                            ProduitRepository produits,
                            MouvementStockRepository mouvements,
-                           ExportCsvService exportCsv) {
+                           ExportCsvService exportCsv,
+                           AlerteStockService alertes) {
         this.commandes = commandes;
         this.fournisseurs = fournisseurs;
         this.produits = produits;
         this.mouvements = mouvements;
         this.exportCsv = exportCsv;
+        this.alertes = alertes;
     }
 
     public List<Commande> filtrer(StatutCommande statut, Long fournisseurId,
@@ -250,6 +253,7 @@ public class CommandeService {
             verrouille.setStockActuel(nouveauStock);
             mouvements.save(new MouvementStock(
                     verrouille, ligne.getQuantite(), "ENTREE", motif, utilisateur));
+            alertes.verifier(verrouille);
         }
         commande.setStatut(StatutCommande.LIVREE);
         return commandes.saveAndFlush(commande);
