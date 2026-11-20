@@ -2,6 +2,7 @@ package ma.isga.stockflow.repository;
 
 import ma.isga.stockflow.model.Commande;
 import ma.isga.stockflow.model.StatutCommande;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -34,4 +35,15 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
 
     @EntityGraph(attributePaths = {"fournisseur", "lignes", "lignes.produit"})
     Optional<Commande> findDetailById(Long id);
+
+    // ---------- Tableau de bord (SAD-28) ----------
+
+    /** Commandes en cours : ni livrees, ni annulees. */
+    @Query("select count(c) from Commande c where c.statut in (ma.isga.stockflow.model.StatutCommande.EN_ATTENTE, ma.isga.stockflow.model.StatutCommande.VALIDEE)")
+    long compterEnCours();
+
+    /** Dernieres commandes, fournisseur charge pour l'affichage. */
+    @EntityGraph(attributePaths = "fournisseur")
+    @Query("select c from Commande c order by c.dateCommande desc, c.id desc")
+    List<Commande> recentes(Pageable pageable);
 }

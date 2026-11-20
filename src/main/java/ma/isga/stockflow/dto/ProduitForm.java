@@ -37,6 +37,12 @@ public class ProduitForm {
             message = "Le prix doit comporter au plus 8 chiffres entiers et 2 decimales.")
     private BigDecimal prix;
 
+    /** Prix d'achat unitaire, base du calcul de marge (SAD-28). Facultatif. */
+    @DecimalMin(value = "0.00", message = "Le prix d'achat ne peut pas etre negatif.")
+    @Digits(integer = 8, fraction = 2,
+            message = "Le prix d'achat doit comporter au plus 8 chiffres entiers et 2 decimales.")
+    private BigDecimal prixAchat;
+
     @NotNull(message = "La quantite initiale est obligatoire.")
     @Min(value = 0, message = "La quantite initiale ne peut pas etre negative.")
     private Integer stockActuel;
@@ -58,6 +64,7 @@ public class ProduitForm {
         f.reference = p.getReference();
         f.nom = p.getNom();
         f.description = p.getDescription();
+        f.prixAchat = p.getPrixAchat();
         f.prix = p.getPrix();
         f.stockActuel = p.getStockActuel();
         f.seuil = p.getSeuil();
@@ -83,6 +90,9 @@ public class ProduitForm {
 
     public BigDecimal getPrix() { return prix; }
     public void setPrix(BigDecimal prix) { this.prix = prix; }
+
+    public BigDecimal getPrixAchat() { return prixAchat; }
+    public void setPrixAchat(BigDecimal prixAchat) { this.prixAchat = prixAchat; }
 
     public Integer getStockActuel() { return stockActuel; }
     public void setStockActuel(Integer stockActuel) { this.stockActuel = stockActuel; }

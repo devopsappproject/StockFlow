@@ -41,8 +41,20 @@ public class Produit {
     @Column(length = 1000)
     private String description;
 
+    /** Prix de vente, celui facture au client lors d'une sortie de stock. */
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal prix;
+
+    /**
+     * Prix d'achat unitaire, utilise pour calculer la marge (SAD-28).
+     *
+     * Le defaut SQL permet d'ajouter la colonne a une table deja peuplee :
+     * les produits existants demarrent a 0, la marge est alors egale au
+     * chiffre d'affaires jusqu'a ce que le prix d'achat soit saisi.
+     */
+    @Column(name = "prix_achat", nullable = false, precision = 12, scale = 2)
+    @ColumnDefault("0")
+    private BigDecimal prixAchat = BigDecimal.ZERO;
 
     @Column(name = "stock_actuel", nullable = false)
     private int stockActuel;
@@ -94,6 +106,28 @@ public class Produit {
         return stockActuel <= seuil;
     }
 
+    /** Rupture seche : plus aucune unite disponible (SAD-28). */
+    public boolean estEnRupture() {
+        return stockActuel <= 0;
+    }
+
+    /**
+     * Marge degagee par la vente d'une unite : prix de vente moins prix
+     * d'achat. Vaut le prix de vente tant que le prix d'achat n'est pas
+     * renseigne, et peut etre negative si le produit est vendu a perte.
+     */
+    public BigDecimal margeUnitaire() {
+        BigDecimal achat = prixAchat == null ? BigDecimal.ZERO : prixAchat;
+        BigDecimal vente = prix == null ? BigDecimal.ZERO : prix;
+        return vente.subtract(achat);
+    }
+
+    /** Valeur du stock detenu, au prix de vente. */
+    public BigDecimal valeurStock() {
+        BigDecimal vente = prix == null ? BigDecimal.ZERO : prix;
+        return vente.multiply(BigDecimal.valueOf(stockActuel));
+    }
+
     // ---------- Accesseurs ----------
 
     public Long getId() { return id; }
@@ -109,6 +143,11 @@ public class Produit {
 
     public BigDecimal getPrix() { return prix; }
     public void setPrix(BigDecimal prix) { this.prix = prix; }
+
+    public BigDecimal getPrixAchat() { return prixAchat; }
+    public void setPrixAchat(BigDecimal prixAchat) {
+        this.prixAchat = prixAchat == null ? BigDecimal.ZERO : prixAchat;
+    }
 
     public int getStockActuel() { return stockActuel; }
     public void setStockActuel(int stockActuel) { this.stockActuel = stockActuel; }

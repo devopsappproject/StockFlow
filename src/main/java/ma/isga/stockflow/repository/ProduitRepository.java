@@ -94,4 +94,30 @@ public interface ProduitRepository extends JpaRepository<Produit, Long> {
             """)
     List<Produit> rechercherTous(@Param("archive") boolean archive,
                                  @Param("q") String q, Sort sort);
+
+    // ---------- Tableau de bord (SAD-28) ----------
+
+    /** Nombre de produits actifs (non archives). */
+    long countByArchiveFalse();
+
+    /** Nombre de produits actifs sous leur seuil de reapprovisionnement. */
+    @Query("select count(p) from Produit p where p.archive = false and p.stockActuel <= p.seuil")
+    long compterSousSeuil();
+
+    /** Valeur totale du stock detenu, au prix de vente. */
+    @Query("select coalesce(sum(p.prix * p.stockActuel), 0) from Produit p where p.archive = false")
+    java.math.BigDecimal valeurTotaleDuStock();
+
+    /**
+     * Produits actifs en rupture ou sous le seuil, les ruptures d'abord.
+     * Le fournisseur est charge avec la requete : il est affiche sur chaque
+     * ligne pour pouvoir commander immediatement.
+     */
+    @EntityGraph(attributePaths = "fournisseur")
+    @Query("""
+            select p from Produit p
+            where p.archive = false and p.stockActuel <= p.seuil
+            order by p.stockActuel asc, p.nom asc
+            """)
+    List<Produit> produitsAReapprovisionner(Pageable pageable);
 }

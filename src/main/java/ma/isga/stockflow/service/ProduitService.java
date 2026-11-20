@@ -206,6 +206,7 @@ public class ProduitService {
                 form.getSeuil(),
                 fournisseur);
         produit.setDescription(form.getDescription());
+        produit.setPrixAchat(form.getPrixAchat());
 
         try {
             return repository.saveAndFlush(produit);
@@ -249,6 +250,7 @@ public class ProduitService {
         produit.setNom(form.getNom().trim());
         produit.setDescription(description == null || description.isBlank() ? null : description.trim());
         produit.setPrix(form.getPrix());
+        produit.setPrixAchat(form.getPrixAchat());
         produit.setSeuil(form.getSeuil());
         produit.setFournisseur(fournisseur);
         // Ni reference ni stockActuel : voir le Javadoc de la methode.

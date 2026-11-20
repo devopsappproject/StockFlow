@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Tableau d'agregation des ventes sur une granularite (jour, mois ou annee).
+  Place dans son propre fichier : un fragment defini dans la page qui l'utilise
+  serait aussi rendu la ou il est declare, et laisserait un tableau vide en
+  haut de la page.
+-->
+<div th:fragment="periode(titre, lignes)" class="periode-bloc">
+    <div class="periode-titre" th:text="${titre}">Par jour</div>
+    <table class="data periode-table">
+        <thead>
+        <tr>
+            <th>Periode</th>
+            <th>Qte</th>
+            <th>CA</th>
+            <th>Marge</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${lignes}">
+            <td th:text="${s.libelle}">01/01/2026</td>
+            <td class="muted" th:text="${s.quantite}">0</td>
+            <td th:text="${#numbers.formatDecimal(s.chiffreAffaires, 1, 'WHITESPACE', 2, 'COMMA')}">0,00</td>
+            <td>
+                <strong th:text="${#numbers.formatDecimal(s.marge, 1, 'WHITESPACE', 2, 'COMMA')}"
+                        th:classappend="${s.marge.signum() &lt; 0} ? 'negatif'">0,00</strong>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+</body>
+</html>

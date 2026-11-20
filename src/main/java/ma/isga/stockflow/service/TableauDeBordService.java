@@ -1,0 +1,236 @@
+package ma.isga.stockflow.service;
+
+import ma.isga.stockflow.model.MouvementStock;
+import ma.isga.stockflow.model.Produit;
+import ma.isga.stockflow.repository.CommandeRepository;
+import ma.isga.stockflow.repository.MouvementStockRepository;
+import ma.isga.stockflow.repository.ProduitRepository;
+import ma.isga.stockflow.service.TableauDeBord.ProduitVendu;
+import ma.isga.stockflow.service.TableauDeBord.StatistiqueVente;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Construit les donnees du tableau de bord (SAD-28).
+ *
+ * <p>Les indicateurs chiffres sont calcules par la base (count, sum). Le
+ * classement des produits et les statistiques de marge sont derives d'une
+ * seule lecture des sorties de stock sur la periode analysee, agregee en
+ * Java : cela evite les fonctions de date propres a chaque SGBD et garde un
+ * seul aller-retour vers la base pour deux indicateurs.</p>
+ *
+ * <p>La marge d'une sortie vaut quantite x (prix de vente - prix d'achat).
+ * Tant que le prix d'achat d'un produit n'est pas renseigne il vaut zero, et
+ * la marge est alors egale au chiffre d'affaires.</p>
+ */
+@Service
+@Transactional(readOnly = true)
+public class TableauDeBordService {
+
+    /** Profondeur d'historique analysee pour les statistiques de vente. */
+    public static final int ANNEES_ANALYSEES = 5;
+
+    /** Periode glissante retenue pour le classement des produits vendus. */
+    public static final int JOURS_POPULARITE = 90;
+
+    public static final int NB_RUPTURES = 8;
+    public static final int NB_POPULAIRES = 5;
+    public static final int NB_COMMANDES = 5;
+    public static final int NB_MOUVEMENTS = 5;
+    public static final int NB_JOURS = 7;
+    public static final int NB_MOIS = 6;
+    public static final int NB_ANNEES = 3;
+
+    private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter MOIS = DateTimeFormatter.ofPattern("MM/yyyy");
+
+    private final ProduitRepository produits;
+    private final CommandeRepository commandes;
+    private final MouvementStockRepository mouvements;
+    private final Clock horloge;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TableauDeBordService(ProduitRepository produits,
+                                CommandeRepository commandes,
+                                MouvementStockRepository mouvements) {
+        this(produits, commandes, mouvements, Clock.systemDefaultZone());
+    }
+
+    /** Constructeur de test : permet de figer la date de reference. */
+    public TableauDeBordService(ProduitRepository produits,
+                                CommandeRepository commandes,
+                                MouvementStockRepository mouvements,
+                                Clock horloge) {
+        this.produits = produits;
+        this.commandes = commandes;
+        this.mouvements = mouvements;
+        this.horloge = horloge;
+    }
+
+    public TableauDeBord construire() {
+        ZoneId zone = horloge.getZone();
+        LocalDate aujourdhui = LocalDate.now(horloge);
+        Instant debutAnalyse = aujourdhui.minusYears(ANNEES_ANALYSEES)
+                .withDayOfMonth(1).atStartOfDay(zone).toInstant();
+
+        List<MouvementStock> sorties = mouvements.sortiesDepuis(debutAnalyse);
+
+        return new TableauDeBord(
+                produits.countByArchiveFalse(),
+                valeurOuZero(produits.valeurTotaleDuStock()),
+                commandes.compterEnCours(),
+                produits.compterSousSeuil(),
+                produits.produitsAReapprovisionner(PageRequest.of(0, NB_RUPTURES)),
+                classementProduits(sorties, aujourdhui, zone),
+                commandes.recentes(PageRequest.of(0, NB_COMMANDES)),
+                mouvements.derniers(PageRequest.of(0, NB_MOUVEMENTS)),
+                agreger(sorties, zone, Granularite.JOUR, aujourdhui),
+                agreger(sorties, zone, Granularite.MOIS, aujourdhui),
+                agreger(sorties, zone, Granularite.ANNEE, aujourdhui),
+                total(sorties));
+    }
+
+    // ---------- Produits les plus vendus ----------
+
+    private List<ProduitVendu> classementProduits(List<MouvementStock> sorties,
+                                                  LocalDate aujourdhui, ZoneId zone) {
+        Instant depuis = aujourdhui.minusDays(JOURS_POPULARITE).atStartOfDay(zone).toInstant();
+
+        Map<Long, ProduitVendu> parProduit = new LinkedHashMap<>();
+        for (MouvementStock mouvement : sorties) {
+            if (mouvement.getDate().isBefore(depuis)) {
+                continue;
+            }
+            Produit produit = mouvement.getProduit();
+            if (produit == null) {
+                continue;
+            }
+            long quantite = quantiteSortie(mouvement);
+            ProduitVendu cumul = parProduit.get(produit.getId());
+            if (cumul == null) {
+                parProduit.put(produit.getId(), new ProduitVendu(produit, quantite,
+                        chiffreAffaires(produit, quantite), marge(produit, quantite)));
+            } else {
+                parProduit.put(produit.getId(), new ProduitVendu(produit,
+                        cumul.quantite() + quantite,
+                        cumul.chiffreAffaires().add(chiffreAffaires(produit, quantite)),
+                        cumul.marge().add(marge(produit, quantite))));
+            }
+        }
+
+        return parProduit.values().stream()
+                .sorted(Comparator.comparingLong(ProduitVendu::quantite).reversed()
+                        .thenComparing(v -> v.produit().getNom()))
+                .limit(NB_POPULAIRES)
+                .toList();
+    }
+
+    // ---------- Statistiques de marge ----------
+
+    private enum Granularite { JOUR, MOIS, ANNEE }
+
+    /**
+     * Agrege les sorties par jour, mois ou annee, en conservant les periodes
+     * sans vente : un trou dans le graphique est une information, pas un vide.
+     */
+    private List<StatistiqueVente> agreger(List<MouvementStock> sorties, ZoneId zone,
+                                           Granularite granularite, LocalDate aujourdhui) {
+        Map<String, StatistiqueVente> parPeriode = new LinkedHashMap<>();
+        for (String libelle : periodes(granularite, aujourdhui)) {
+            parPeriode.put(libelle, StatistiqueVente.vide(libelle));
+        }
+
+        for (MouvementStock mouvement : sorties) {
+            Produit produit = mouvement.getProduit();
+            if (produit == null) {
+                continue;
+            }
+            String libelle = libelle(granularite, LocalDateTime.ofInstant(mouvement.getDate(), zone).toLocalDate());
+            StatistiqueVente courant = parPeriode.get(libelle);
+            if (courant == null) {
+                continue; // hors de la fenetre affichee
+            }
+            long quantite = quantiteSortie(mouvement);
+            parPeriode.put(libelle, courant.plus(quantite,
+                    chiffreAffaires(produit, quantite), marge(produit, quantite)));
+        }
+        return List.copyOf(parPeriode.values());
+    }
+
+    private List<String> periodes(Granularite granularite, LocalDate aujourdhui) {
+        List<String> libelles = new ArrayList<>();
+        switch (granularite) {
+            case JOUR -> {
+                for (int i = NB_JOURS - 1; i >= 0; i--) {
+                    libelles.add(JOUR.format(aujourdhui.minusDays(i)));
+                }
+            }
+            case MOIS -> {
+                for (int i = NB_MOIS - 1; i >= 0; i--) {
+                    libelles.add(MOIS.format(aujourdhui.minusMonths(i)));
+                }
+            }
+            case ANNEE -> {
+                for (int i = NB_ANNEES - 1; i >= 0; i--) {
+                    libelles.add(String.valueOf(aujourdhui.minusYears(i).getYear()));
+                }
+            }
+        }
+        return libelles;
+    }
+
+    private String libelle(Granularite granularite, LocalDate date) {
+        return switch (granularite) {
+            case JOUR -> JOUR.format(date);
+            case MOIS -> MOIS.format(date);
+            case ANNEE -> String.valueOf(date.getYear());
+        };
+    }
+
+    private StatistiqueVente total(List<MouvementStock> sorties) {
+        StatistiqueVente cumul = StatistiqueVente.vide("Periode analysee");
+        for (MouvementStock mouvement : sorties) {
+            Produit produit = mouvement.getProduit();
+            if (produit == null) {
+                continue;
+            }
+            long quantite = quantiteSortie(mouvement);
+            cumul = cumul.plus(quantite, chiffreAffaires(produit, quantite), marge(produit, quantite));
+        }
+        return cumul;
+    }
+
+    // ---------- Calculs unitaires ----------
+
+    /** Une sortie est stockee avec une quantite negative : on la ramene au positif. */
+    private long quantiteSortie(MouvementStock mouvement) {
+        return Math.abs((long) mouvement.getQuantite());
+    }
+
+    private BigDecimal chiffreAffaires(Produit produit, long quantite) {
+        BigDecimal prix = produit.getPrix() == null ? BigDecimal.ZERO : produit.getPrix();
+        return prix.multiply(BigDecimal.valueOf(quantite));
+    }
+
+    private BigDecimal marge(Produit produit, long quantite) {
+        return produit.margeUnitaire().multiply(BigDecimal.valueOf(quantite));
+    }
+
+    private BigDecimal valeurOuZero(BigDecimal valeur) {
+        return valeur == null ? BigDecimal.ZERO : valeur;
+    }
+}

@@ -859,3 +859,27 @@ table.data tbody tr.row-sous-seuil:hover td { background: #ffdedb; }
   .page { padding: 20px 16px 48px; }
   .form-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Statistiques par periode (tableau de bord) ---------- */
+
+.periode-groupes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.periode-titre {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+  margin-bottom: 8px;
+}
+
+table.periode-table { font-size: 13px; }
+table.periode-table th { padding: 6px 10px; }
+table.periode-table td { padding: 7px 10px; }
+table.periode-table tbody tr:hover { background: var(--surface-sunken); }
+
+.negatif { color: var(--red-600); }
