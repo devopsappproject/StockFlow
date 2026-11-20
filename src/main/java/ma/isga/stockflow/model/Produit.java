@@ -94,6 +94,17 @@ public class Produit {
         return stockActuel <= seuil;
     }
 
+    /**
+     * Valeur commerciale du stock courant (prix unitaire x quantite).
+     *
+     * <p>Cette propriete est calculee : elle n'est pas persistee et ne doit
+     * donc pas etre modifiee par un formulaire. Elle est affichee sur la fiche
+     * detaillee d'un produit (US-10).</p>
+     */
+    public BigDecimal getValeurStock() {
+        return prix == null ? BigDecimal.ZERO : prix.multiply(BigDecimal.valueOf(stockActuel));
+    }
+
     // ---------- Accesseurs ----------
 
     public Long getId() { return id; }

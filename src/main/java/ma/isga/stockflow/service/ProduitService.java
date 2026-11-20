@@ -2,8 +2,10 @@ package ma.isga.stockflow.service;
 
 import ma.isga.stockflow.dto.ProduitForm;
 import ma.isga.stockflow.model.Fournisseur;
+import ma.isga.stockflow.model.MouvementStock;
 import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.repository.FournisseurRepository;
+import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
 import ma.isga.stockflow.service.export.ColonneCsv;
 import ma.isga.stockflow.service.export.ExportCsvService;
@@ -67,12 +69,14 @@ public class ProduitService {
     private final ProduitRepository repository;
     private final FournisseurRepository fournisseurs;
     private final ExportCsvService exportCsv;
+    private final MouvementStockRepository mouvements;
 
     public ProduitService(ProduitRepository repository, FournisseurRepository fournisseurs,
-                          ExportCsvService exportCsv) {
+                          ExportCsvService exportCsv, MouvementStockRepository mouvements) {
         this.repository = repository;
         this.fournisseurs = fournisseurs;
         this.exportCsv = exportCsv;
+        this.mouvements = mouvements;
     }
 
     /** Recherche des produits actifs (raccourci utilise par les autres modules). */
@@ -177,6 +181,20 @@ public class ProduitService {
     public Produit parId(Long id) {
         return repository.findWithFournisseurById(id)
                 .orElseThrow(() -> new MetierException("Produit introuvable."));
+    }
+
+    /**
+     * Dix derniers mouvements de stock d'un produit, pour sa fiche detaillee
+     * (US-10). Le tri descendant et la limite sont appliques en base par
+     * {@link MouvementStockRepository#findTop10ByProduitIdOrderByDateDesc}.
+     *
+     * <p>Le module des mouvements (SAD-14 / SAD-15) est disponible. Si les
+     * mouvements n'existent pas encore dans une autre version du projet, ce
+     * point est celui ou brancher une liste vide ({@code List.of()}).</p>
+     */
+    @Transactional(readOnly = true)
+    public List<MouvementStock> derniersMouvements(Long produitId) {
+        return mouvements.findTop10ByProduitIdOrderByDateDesc(produitId);
     }
 
     /**
