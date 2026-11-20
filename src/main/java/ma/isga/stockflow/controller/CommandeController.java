@@ -85,6 +85,16 @@ public class CommandeController {
         return "commandes/detail";
     }
 
+    @GetMapping("/{id}/export.csv")
+    public void exporterDetailCsv(@PathVariable Long id, HttpServletResponse response) throws IOException {
+        Commande commande = service.detail(id);
+        String nomFichier = exportCsv.nomFichier("commande-" + commande.getNumero());
+        response.setContentType(exportCsv.typeContenu());
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, exportCsv.enteteContentDisposition(nomFichier));
+        service.ecrireDetailCsv(commande, response.getOutputStream());
+    }
+
     @GetMapping("/nouveau")
     public String formulaireCreation(@RequestParam(required = false) Long fournisseurId, Model model) {
         CommandeForm form = new CommandeForm();
