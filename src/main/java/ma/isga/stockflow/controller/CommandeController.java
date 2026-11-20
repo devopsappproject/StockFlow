@@ -1,5 +1,6 @@
 package ma.isga.stockflow.controller;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import ma.isga.stockflow.dto.CommandeForm;
 import ma.isga.stockflow.dto.LigneCommandeForm;
@@ -8,8 +9,10 @@ import ma.isga.stockflow.model.StatutCommande;
 import ma.isga.stockflow.repository.FournisseurRepository;
 import ma.isga.stockflow.service.CommandeService;
 import ma.isga.stockflow.service.MetierException;
+import ma.isga.stockflow.service.export.ExportCsvService;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,8 +25,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.LocalDate;
+import java.util.List;
 
 @Controller
 @RequestMapping("/commandes")
@@ -32,10 +38,13 @@ public class CommandeController {
 
     private final CommandeService service;
     private final FournisseurRepository fournisseurs;
+    private final ExportCsvService exportCsv;
 
-    public CommandeController(CommandeService service, FournisseurRepository fournisseurs) {
+    public CommandeController(CommandeService service, FournisseurRepository fournisseurs,
+                             ExportCsvService exportCsv) {
         this.service = service;
         this.fournisseurs = fournisseurs;
+        this.exportCsv = exportCsv;
     }
 
     @GetMapping
@@ -53,6 +62,20 @@ public class CommandeController {
         model.addAttribute("debut", debut);
         model.addAttribute("fin", fin);
         return "commandes/liste";
+    }
+
+    @GetMapping("/export.csv")
+    public void exporterCsv(@RequestParam(required = false) StatutCommande statut,
+                            @RequestParam(required = false) Long fournisseurId,
+                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
+                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
+                            HttpServletResponse response) throws IOException {
+        List<Commande> commandes = service.listerPourExport(statut, fournisseurId, debut, fin);
+        String nomFichier = exportCsv.nomFichier("commandes");
+        response.setContentType(exportCsv.typeContenu());
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, exportCsv.enteteContentDisposition(nomFichier));
+        service.ecrireCsv(commandes, response.getOutputStream());
     }
 
     @GetMapping("/{id}")
@@ -74,14 +97,16 @@ public class CommandeController {
     public String creer(@Valid @ModelAttribute("form") CommandeForm form,
                         BindingResult binding,
                         Model model,
-                        RedirectAttributes redirect) {
+                        RedirectAttributes redirect,
+                        Principal principal) {
 
         if (binding.hasErrors()) {
             return formulaire(model, form);
         }
 
         try {
-            Commande cree = service.creer(form);
+            String creePar = principal == null ? null : principal.getName();
+            Commande cree = service.creer(form, creePar);
             redirect.addFlashAttribute("messageSucces",
                     "Commande " + cree.getNumero() + " creee avec succes.");
             return "redirect:/commandes/" + cree.getId();

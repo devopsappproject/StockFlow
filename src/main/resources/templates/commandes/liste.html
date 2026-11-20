@@ -48,9 +48,13 @@
                     <label class="label" for="fin">Au</label>
                     <input class="input" type="date" id="fin" name="fin" th:value="${fin}">
                 </div>
-                <div style="align-self:flex-end;display:flex;gap:8px">
+                <div style="align-self:flex-end;display:flex;gap:8px;flex-wrap:wrap">
                     <button class="btn btn-outline" type="submit">Filtrer</button>
                     <a class="btn btn-subtle" th:href="@{/commandes}">Effacer</a>
+                    <a class="btn btn-outline"
+                       th:href="@{/commandes/export.csv(statut=${statutSelectionne}, fournisseurId=${fournisseurSelectionne}, debut=${debut}, fin=${fin})}">
+                        Exporter en CSV
+                    </a>
                 </div>
                 <span class="spacer"></span>
                 <span class="small muted" style="align-self:flex-end">
