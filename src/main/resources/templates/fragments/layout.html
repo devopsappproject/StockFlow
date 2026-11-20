@@ -188,8 +188,18 @@
     </ul>
 
 
+<div class="nav-section-title">Stocks</div>
 <ul class="nav-list">
-    <li><a class="nav-link" th:href="@{/stock/historique}">Mouvements de stock</a></li>
+    <li>
+        <a class="nav-link" th:href="@{/stock/historique}"
+           th:classappend="${pageActive == 'stock' or pageActive == 'mouvements'} ? 'active'">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12h4l3-8 4 16 3-8h4"></path>
+            </svg>
+            Mouvements de stock
+        </a>
+    </li>
 </ul>
 </aside>
 
