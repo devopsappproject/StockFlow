@@ -23,6 +23,15 @@
                         voici l'etat de votre stock et de votre activite.
                     </p>
                 </div>
+                <!-- Export des indicateurs epingles ci-dessous (SAD-45 / US-37). -->
+                <a class="btn btn-outline" th:href="@{/tableau-de-bord/export.csv}"
+                   title="Telecharger les indicateurs au format CSV">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3v12"></path><path d="m7 11 5 5 5-5"></path><path d="M5 21h14"></path>
+                    </svg>
+                    Exporter les indicateurs
+                </a>
             </div>
 
             <div th:replace="~{fragments/layout :: messages}"></div>

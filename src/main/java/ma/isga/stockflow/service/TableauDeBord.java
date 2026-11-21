@@ -143,4 +143,18 @@ public record TableauDeBord(
                     .divide(chiffreAffaires, 1, java.math.RoundingMode.HALF_UP);
         }
     }
+
+    /**
+     * Une ligne de l'export des indicateurs (SAD-45 / US-37).
+     *
+     * <p>L'export est volontairement vertical, un indicateur par ligne,
+     * plutot qu'une seule ligne large : c'est la forme attendue d'un releve
+     * que l'on recopie dans un rapport, et elle accepte de nouveaux
+     * indicateurs sans changer la structure du fichier.</p>
+     *
+     * @param libelle nom de l'indicateur, tel qu'il doit apparaitre
+     * @param valeur  valeur deja formatee pour le CSV
+     */
+    public record Indicateur(String libelle, String valeur) {
+    }
 }

@@ -13,6 +13,28 @@ public interface AlerteStockRepository extends JpaRepository<AlerteStock, Long> 
 
     List<AlerteStock> findByProduitIdAndResolueFalseOrderByDateCreationDesc(Long produitId);
 
+    // ---------- Consultation et export (SAD-43 / US-35) ----------
+
+    /**
+     * Alertes filtrees par statut, les plus recentes d'abord.
+     *
+     * <p>{@code resolue} a null retourne toutes les alertes. Le produit est
+     * charge avec la requete : chaque ligne exportee lit sa reference et son
+     * nom, ce qui provoquerait sinon une requete par alerte (N+1).</p>
+     *
+     * @param resolue true = resolues, false = actives, null = toutes
+     */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "produit")
+    @org.springframework.data.jpa.repository.Query("""
+            select a from AlerteStock a
+            where (:resolue is null or a.resolue = :resolue)
+            order by a.dateCreation desc, a.id desc
+            """)
+    List<AlerteStock> rechercher(
+            @org.springframework.data.repository.query.Param("resolue") Boolean resolue);
+
+    /** Nombre d'alertes encore actives, pour les indicateurs. */
+    long countByResolueFalse();
     /**
      * Toutes les alertes encore actives (SAD-48).
      *

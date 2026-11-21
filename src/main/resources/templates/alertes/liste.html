@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Alertes de stock')}">
+    <title>Alertes de stock - StockFlow</title>
+</head>
+
+<body>
+<div class="app-shell">
+
+    <header th:replace="~{fragments/layout :: header}"></header>
+    <aside th:replace="~{fragments/layout :: sidebar('alertes')}"></aside>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div class="page-head">
+                <div class="page-head-text">
+                    <div class="breadcrumb">
+                        <a th:href="@{/}">Tableau de bord</a> / Stock
+                    </div>
+                    <h1 class="page-title">Alertes de stock</h1>
+                    <p class="page-subtitle">
+                        Une alerte est levee automatiquement lorsqu'un produit passe sous son
+                        seuil, et se resout quand le stock repasse au-dessus.
+                    </p>
+                </div>
+                <!-- L'export reprend le filtre affiche : le fichier correspond
+                     exactement a ce que l'utilisateur a sous les yeux. -->
+                <a class="btn btn-primary"
+                   th:href="@{/alertes/export.csv(statut=${filtre})}"
+                   title="Telecharger ces alertes au format CSV">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3v12"></path><path d="m7 11 5 5 5-5"></path><path d="M5 21h14"></path>
+                    </svg>
+                    Exporter CSV
+                </a>
+            </div>
+
+            <div th:replace="~{fragments/layout :: messages}"></div>
+
+            <div class="toolbar">
+                <a class="btn" th:href="@{/alertes(statut='actives')}"
+                   th:classappend="${filtre == 'actives'} ? 'btn-primary' : 'btn-outline'">
+                    Actives
+                    <span class="badge badge-red" th:if="${nombreActives > 0}"
+                          th:text="${nombreActives}">0</span>
+                </a>
+                <a class="btn" th:href="@{/alertes(statut='resolues')}"
+                   th:classappend="${filtre == 'resolues'} ? 'btn-primary' : 'btn-outline'">Resolues</a>
+                <a class="btn" th:href="@{/alertes(statut='toutes')}"
+                   th:classappend="${filtre == 'toutes'} ? 'btn-primary' : 'btn-outline'">Toutes</a>
+                <span class="spacer"></span>
+                <span class="small muted">
+                    <span th:text="${#lists.size(alertes)}">0</span> alerte(s)
+                </span>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data">
+                    <thead>
+                    <tr>
+                        <th>Date d'alerte</th>
+                        <th>Produit</th>
+                        <th>Stock au declenchement</th>
+                        <th>Seuil</th>
+                        <th>Statut</th>
+                        <th>Date de resolution</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="a : ${alertes}">
+                        <td class="small"
+                            th:text="${#temporals.format(a.dateCreation, 'dd/MM/yyyy HH:mm')}">01/01/2026 00:00</td>
+                        <td>
+                            <span th:if="${a.produit != null}">
+                                <span class="cell-user-name" th:text="${a.produit.nom}">Produit</span><br>
+                                <span class="cell-user-mail mono" th:text="${a.produit.reference}">REF</span>
+                            </span>
+                            <span th:unless="${a.produit != null}" class="muted">Produit supprime</span>
+                        </td>
+                        <td><strong th:text="${a.stockActuel}">0</strong></td>
+                        <td class="muted" th:text="${a.seuil}">0</td>
+                        <td>
+                            <span class="badge badge-red" th:unless="${a.resolue}">
+                                <span class="dot"></span>Active
+                            </span>
+                            <span class="badge badge-green" th:if="${a.resolue}">
+                                <span class="dot"></span>Resolue
+                            </span>
+                        </td>
+                        <td class="muted small"
+                            th:text="${a.dateResolution != null}
+                                     ? ${#temporals.format(a.dateResolution, 'dd/MM/yyyy HH:mm')}
+                                     : '-'">-</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(alertes)}">
+                        <td colspan="6">
+                            <div class="empty">
+                                <div class="empty-title">Aucune alerte</div>
+                                <div class="small">
+                                    Les alertes apparaissent automatiquement apres un mouvement
+                                    qui fait passer un produit sous son seuil.
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

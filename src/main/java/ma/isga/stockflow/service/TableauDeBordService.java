@@ -2,15 +2,21 @@ package ma.isga.stockflow.service;
 
 import ma.isga.stockflow.model.MouvementStock;
 import ma.isga.stockflow.model.Produit;
+import ma.isga.stockflow.repository.AlerteStockRepository;
 import ma.isga.stockflow.repository.CommandeRepository;
 import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
+import ma.isga.stockflow.service.TableauDeBord.Indicateur;
 import ma.isga.stockflow.service.TableauDeBord.ProduitVendu;
 import ma.isga.stockflow.service.TableauDeBord.StatistiqueVente;
+import ma.isga.stockflow.service.export.ColonneCsv;
+import ma.isga.stockflow.service.export.ExportCsvService;
+import ma.isga.stockflow.service.export.FormatCsv;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -61,23 +67,31 @@ public class TableauDeBordService {
     private final ProduitRepository produits;
     private final CommandeRepository commandes;
     private final MouvementStockRepository mouvements;
+    private final AlerteStockRepository alertes;
+    private final ExportCsvService exportCsv;
     private final Clock horloge;
 
     @org.springframework.beans.factory.annotation.Autowired
     public TableauDeBordService(ProduitRepository produits,
                                 CommandeRepository commandes,
-                                MouvementStockRepository mouvements) {
-        this(produits, commandes, mouvements, Clock.systemDefaultZone());
+                                MouvementStockRepository mouvements,
+                                AlerteStockRepository alertes,
+                                ExportCsvService exportCsv) {
+        this(produits, commandes, mouvements, alertes, exportCsv, Clock.systemDefaultZone());
     }
 
     /** Constructeur de test : permet de figer la date de reference. */
     public TableauDeBordService(ProduitRepository produits,
                                 CommandeRepository commandes,
                                 MouvementStockRepository mouvements,
+                                AlerteStockRepository alertes,
+                                ExportCsvService exportCsv,
                                 Clock horloge) {
         this.produits = produits;
         this.commandes = commandes;
         this.mouvements = mouvements;
+        this.alertes = alertes;
+        this.exportCsv = exportCsv;
         this.horloge = horloge;
     }
 
@@ -285,5 +299,49 @@ public class TableauDeBordService {
 
     private BigDecimal valeurOuZero(BigDecimal valeur) {
         return valeur == null ? BigDecimal.ZERO : valeur;
+    }
+
+    // ---------- Export des indicateurs (SAD-45 / US-37) ----------
+
+    /** Libelle de la ligne qui porte la date et l'heure de generation. */
+    public static final String LIBELLE_GENERATION = "Date de generation";
+
+    /**
+     * Colonnes de l'export : un indicateur par ligne, sa valeur en face.
+     *
+     * <p>Les valeurs sont deja formatees par {@link #indicateurs()} : une
+     * colonne unique ne peut pas appliquer a la fois le format des entiers et
+     * celui des montants.</p>
+     */
+    public static final List<ColonneCsv<Indicateur>> COLONNES_EXPORT = List.of(
+            ColonneCsv.de("Indicateur", Indicateur::libelle),
+            ColonneCsv.de("Valeur", Indicateur::valeur));
+
+    /**
+     * Les indicateurs du tableau de bord, prets a exporter.
+     *
+     * <p>La premiere ligne porte la date et l'heure de generation, exigees
+     * par le ticket : le nom du fichier est horodate, mais un releve recopie
+     * dans un rapport doit rester datable sans son nom de fichier.</p>
+     *
+     * <p>Les quatre indicateurs suivants sont ceux des criteres
+     * d'acceptation, dans leur ordre : nombre de produits, valeur totale du
+     * stock, nombre d'alertes actives, nombre de commandes en cours. Ce sont
+     * exactement les chiffres affiches en haut du tableau de bord, lus au
+     * meme instant.</p>
+     */
+    public List<Indicateur> indicateurs() {
+        return List.of(
+                new Indicateur(LIBELLE_GENERATION, FormatCsv.date(LocalDateTime.now(horloge))),
+                new Indicateur("Nombre de produits", String.valueOf(produits.countByArchiveFalse())),
+                new Indicateur("Valeur totale du stock",
+                        FormatCsv.montant(valeurOuZero(produits.valeurTotaleDuStock()))),
+                new Indicateur("Nombre d'alertes actives", String.valueOf(alertes.countByResolueFalse())),
+                new Indicateur("Nombre de commandes en cours", String.valueOf(commandes.compterEnCours())));
+    }
+
+    /** Ecrit l'export dans le flux fourni, via le service generique (SAD-37). */
+    public void ecrireCsv(List<Indicateur> lignes, OutputStream sortie) {
+        exportCsv.ecrire(lignes, COLONNES_EXPORT, sortie);
     }
 }
