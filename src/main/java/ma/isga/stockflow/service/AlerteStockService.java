@@ -21,14 +21,12 @@ public class AlerteStockService {
 
     private final AlerteStockRepository alertes;
     private final ExportCsvService exportCsv;
-
-    public AlerteStockService(AlerteStockRepository alertes, ExportCsvService exportCsv) {
-        this.alertes = alertes;
-        this.exportCsv = exportCsv;
     private final ProduitRepository produits;
 
-    public AlerteStockService(AlerteStockRepository alertes, ProduitRepository produits) {
+    public AlerteStockService(AlerteStockRepository alertes, ExportCsvService exportCsv,
+                              ProduitRepository produits) {
         this.alertes = alertes;
+        this.exportCsv = exportCsv;
         this.produits = produits;
     }
 
