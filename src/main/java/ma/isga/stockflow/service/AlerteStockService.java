@@ -3,6 +3,8 @@ package ma.isga.stockflow.service;
 import ma.isga.stockflow.model.AlerteStock;
 import ma.isga.stockflow.model.Produit;
 import ma.isga.stockflow.repository.AlerteStockRepository;
+import ma.isga.stockflow.repository.ProduitRepository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,31 +15,103 @@ import java.util.List;
 public class AlerteStockService {
 
     private final AlerteStockRepository alertes;
+    private final ProduitRepository produits;
 
-    public AlerteStockService(AlerteStockRepository alertes) {
+    public AlerteStockService(AlerteStockRepository alertes, ProduitRepository produits) {
         this.alertes = alertes;
+        this.produits = produits;
     }
 
+    /**
+     * Met l'alerte d'un produit en accord avec son etat (US-24, SAD-48).
+     *
+     * <p>A appeler apres toute operation susceptible de changer le stock, le
+     * seuil ou l'archivage d'un produit. La methode est idempotente : elle
+     * peut etre appelee plusieurs fois de suite sans creer de doublon.</p>
+     *
+     * <p>Un produit archive ne porte jamais d'alerte active : il est sorti du
+     * catalogue, le reapprovisionner n'a plus de sens. Son alerte est donc
+     * resolue, quel que soit son stock.</p>
+     */
     @Transactional
     public void verifier(Produit produit) {
         if (produit == null || produit.getId() == null) {
             return;
         }
         var existante = alertes.findByProduitIdAndResolueFalse(produit.getId());
-        if (produit.estSousSeuil()) {
-            String message = message(produit);
-            if (existante.isPresent()) {
-                existante.get().actualiser(produit.getStockActuel(), produit.getSeuil(), message);
-            } else {
-                alertes.save(new AlerteStock(produit, produit.getStockActuel(), produit.getSeuil(), message));
-            }
-        } else {
+
+        if (produit.isArchive() || !produit.estSousSeuil()) {
             existante.ifPresent(AlerteStock::resoudre);
+            return;
+        }
+
+        String message = message(produit);
+        if (existante.isPresent()) {
+            existante.get().actualiser(produit.getStockActuel(), produit.getSeuil(), message);
+        } else {
+            alertes.save(new AlerteStock(produit, produit.getStockActuel(), produit.getSeuil(), message));
         }
     }
 
     public List<AlerteStock> alertesNonResolues(Long produitId) {
         return alertes.findByProduitIdAndResolueFalseOrderByDateCreationDesc(produitId);
+    }
+
+    // ---------- Reconciliation (SAD-48) ----------
+
+    /**
+     * Bilan d'une reconciliation.
+     *
+     * @param levees   alertes creees pour des produits qui n'en avaient pas
+     * @param resolues alertes fermees car devenues sans objet
+     */
+    public record Bilan(int levees, int resolues) {
+
+        public boolean estVide() {
+            return levees == 0 && resolues == 0;
+        }
+    }
+
+    /**
+     * Remet la table des alertes en accord avec l'etat reel du catalogue.
+     *
+     * <p>Les appels a {@link #verifier(Produit)} ne couvrent que les produits
+     * qui passent entre les mains de l'application. Un produit deja sous son
+     * seuil avant la mise en service du module, ou insere directement en base,
+     * n'a aucune alerte : c'est le cas corrige par SAD-48.</p>
+     *
+     * <p>La reconciliation est un filet de securite, pas un remplacement des
+     * appels evenementiels : elle rattrape l'existant au demarrage, mais c'est
+     * bien {@code verifier} qui maintient la coherence au fil de l'eau.</p>
+     *
+     * <p>Elle est idempotente : relancee sur une base deja coherente, elle ne
+     * change rien et renvoie un bilan vide.</p>
+     */
+    @Transactional
+    public Bilan reconcilier() {
+        int levees = 0;
+        int resolues = 0;
+
+        // 1. Tout produit actif sous son seuil doit porter une alerte.
+        for (Produit produit : produits.produitsAReapprovisionner(Pageable.unpaged())) {
+            if (alertes.findByProduitIdAndResolueFalse(produit.getId()).isEmpty()) {
+                alertes.save(new AlerteStock(produit, produit.getStockActuel(),
+                        produit.getSeuil(), message(produit)));
+                levees++;
+            }
+        }
+
+        // 2. Une alerte dont le produit est remonte au-dessus du seuil, a ete
+        //    archive ou a disparu n'a plus d'objet.
+        for (AlerteStock alerte : alertes.findByResolueFalse()) {
+            Produit produit = alerte.getProduit();
+            if (produit == null || produit.isArchive() || !produit.estSousSeuil()) {
+                alerte.resoudre();
+                resolues++;
+            }
+        }
+
+        return new Bilan(levees, resolues);
     }
 
     private String message(Produit produit) {
