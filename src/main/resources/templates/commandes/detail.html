@@ -31,7 +31,7 @@
                     <form th:if="${commande.statut.name() == 'VALIDEE'}"
                           th:action="@{/commandes/{id}/receptionner(id=${commande.id})}" method="post" style="margin:0">
                         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                        <button type="submit" class="btn btn-primary">R�ceptionner la commande</button>
+                        <button type="submit" class="btn btn-primary">Réceptionner la commande</button>
                     </form>
                     <button type="button" class="btn btn-danger" id="openAnnulerModal"
                             th:if="${commande.statut.name() == 'EN_ATTENTE' or commande.statut.name() == 'VALIDEE'}">
