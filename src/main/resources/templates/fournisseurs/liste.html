@@ -23,6 +23,7 @@
                     <option value="desc" th:selected="${ordre == 'desc'}">Z–A</option>
                 </select>
                 <button class="btn btn-outline">Filtrer</button>
+                <a class="btn btn-outline" th:href="@{/fournisseurs/export(q=${q},ordre=${ordre})}">Exporter en CSV</a>
                 <a class="btn btn-subtle" th:href="@{/fournisseurs}">Effacer</a>
             </form>
             <p th:if="${#lists.isEmpty(fournisseurs)}">Aucun fournisseur trouvé.</p>
