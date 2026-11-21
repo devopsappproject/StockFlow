@@ -89,19 +89,72 @@ public class TableauDeBordService {
 
         List<MouvementStock> sorties = mouvements.sortiesDepuis(debutAnalyse);
 
+        List<TableauDeBord.StatistiqueVente> parJour =
+                agreger(sorties, zone, Granularite.JOUR, aujourdhui);
+        List<TableauDeBord.StatistiqueVente> parMois =
+                agreger(sorties, zone, Granularite.MOIS, aujourdhui);
+        List<TableauDeBord.StatistiqueVente> parAnnee =
+                agreger(sorties, zone, Granularite.ANNEE, aujourdhui);
+
         return new TableauDeBord(
                 produits.countByArchiveFalse(),
                 valeurOuZero(produits.valeurTotaleDuStock()),
                 commandes.compterEnCours(),
+                commandes.countByStatut(ma.isga.stockflow.model.StatutCommande.EN_ATTENTE),
+                commandes.countByStatut(ma.isga.stockflow.model.StatutCommande.VALIDEE),
                 produits.compterSousSeuil(),
                 produits.produitsAReapprovisionner(PageRequest.of(0, NB_RUPTURES)),
                 classementProduits(sorties, aujourdhui, zone),
                 commandes.recentes(PageRequest.of(0, NB_COMMANDES)),
                 mouvements.derniers(PageRequest.of(0, NB_MOUVEMENTS)),
-                agreger(sorties, zone, Granularite.JOUR, aujourdhui),
-                agreger(sorties, zone, Granularite.MOIS, aujourdhui),
-                agreger(sorties, zone, Granularite.ANNEE, aujourdhui),
-                total(sorties));
+                parJour,
+                parMois,
+                parAnnee,
+                total(sorties),
+                List.of(serie("jour", "Par jour", parJour),
+                        serie("mois", "Par mois", parMois),
+                        serie("annee", "Par annee", parAnnee)));
+    }
+
+    // ---------- Graphique ----------
+
+    /**
+     * Transforme une serie de statistiques en barres pretes a afficher.
+     *
+     * <p>La hauteur est relative a la plus grande valeur de la serie, chiffre
+     * d'affaires et marge confondus, pour que les deux barres d'une meme
+     * periode restent comparables. Une marge negative est mesuree sur sa
+     * valeur absolue : la vue la colore differemment.</p>
+     */
+    private TableauDeBord.Serie serie(String cle, String titre,
+                                      List<TableauDeBord.StatistiqueVente> stats) {
+        BigDecimal max = BigDecimal.ZERO;
+        for (TableauDeBord.StatistiqueVente s : stats) {
+            max = max.max(s.chiffreAffaires().abs()).max(s.marge().abs());
+        }
+
+        List<TableauDeBord.Barre> barres = new ArrayList<>();
+        BigDecimal totalCa = BigDecimal.ZERO;
+        BigDecimal totalMarge = BigDecimal.ZERO;
+        for (TableauDeBord.StatistiqueVente s : stats) {
+            barres.add(new TableauDeBord.Barre(
+                    s.libelle(), s.quantite(), s.chiffreAffaires(), s.marge(),
+                    pourcentage(s.chiffreAffaires(), max),
+                    pourcentage(s.marge(), max)));
+            totalCa = totalCa.add(s.chiffreAffaires());
+            totalMarge = totalMarge.add(s.marge());
+        }
+        return new TableauDeBord.Serie(cle, titre, List.copyOf(barres), totalCa, totalMarge);
+    }
+
+    /** Hauteur en pourcentage, bornee a 100 et jamais negative. */
+    private int pourcentage(BigDecimal valeur, BigDecimal max) {
+        if (valeur == null || max == null || max.signum() == 0) {
+            return 0;
+        }
+        int pourcent = valeur.abs().multiply(BigDecimal.valueOf(100))
+                .divide(max, 0, java.math.RoundingMode.HALF_UP).intValue();
+        return Math.min(100, Math.max(0, pourcent));
     }
 
     // ---------- Produits les plus vendus ----------

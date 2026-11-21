@@ -16,6 +16,8 @@ import java.util.List;
  * @param nombreProduits     produits actifs au catalogue
  * @param valeurStock        valeur du stock detenu, au prix de vente
  * @param commandesEnCours   commandes ni livrees ni annulees
+ * @param commandesEnAttente commandes encore modifiables, pas encore envoyees
+ * @param commandesValidees  commandes envoyees au fournisseur, en attente de livraison
  * @param produitsSousSeuil  produits actifs dont le stock a atteint le seuil
  * @param ruptures           produits a reapprovisionner, ruptures en tete
  * @param populaires         produits les plus vendus sur la periode glissante
@@ -30,6 +32,8 @@ public record TableauDeBord(
         long nombreProduits,
         BigDecimal valeurStock,
         long commandesEnCours,
+        long commandesEnAttente,
+        long commandesValidees,
         long produitsSousSeuil,
         List<Produit> ruptures,
         List<ProduitVendu> populaires,
@@ -38,7 +42,8 @@ public record TableauDeBord(
         List<StatistiqueVente> margeParJour,
         List<StatistiqueVente> margeParMois,
         List<StatistiqueVente> margeParAnnee,
-        StatistiqueVente totalPeriode) {
+        StatistiqueVente totalPeriode,
+        List<Serie> series) {
 
     /** Nombre de produits reellement en rupture seche parmi ceux a reapprovisionner. */
     public long nombreRupturesSeches() {
@@ -47,6 +52,45 @@ public record TableauDeBord(
 
     public boolean aDesVentes() {
         return totalPeriode != null && totalPeriode.quantite() > 0;
+    }
+
+    /**
+     * Une serie du graphique : les barres d'une granularite donnee.
+     *
+     * <p>Les hauteurs sont calculees par le service, en pourcentage de la
+     * plus grande valeur de la serie. La vue n'a plus qu'a les poser dans un
+     * attribut de style : aucun calcul, aucune bibliotheque de graphiques.</p>
+     *
+     * @param cle        identifiant court, utilise par les onglets
+     * @param titre      libelle de l'onglet
+     * @param barres     une barre par periode
+     * @param totalCa    chiffre d'affaires cumule de la serie
+     * @param totalMarge marge cumulee de la serie
+     */
+    public record Serie(String cle, String titre, List<Barre> barres,
+                        BigDecimal totalCa, BigDecimal totalMarge) {
+
+        public boolean estVide() {
+            return barres.stream().allMatch(b -> b.quantite() == 0);
+        }
+    }
+
+    /**
+     * Une barre du graphique.
+     *
+     * @param libelle         periode, affichee sous la barre
+     * @param quantite        unites vendues
+     * @param chiffreAffaires total encaisse
+     * @param marge           marge degagee, eventuellement negative
+     * @param hauteurCa       hauteur de la barre de chiffre d'affaires, en %
+     * @param hauteurMarge    hauteur de la barre de marge, en %
+     */
+    public record Barre(String libelle, long quantite, BigDecimal chiffreAffaires,
+                        BigDecimal marge, int hauteurCa, int hauteurMarge) {
+
+        public boolean margeNegative() {
+            return marge != null && marge.signum() < 0;
+        }
     }
 
     /**

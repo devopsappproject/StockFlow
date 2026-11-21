@@ -112,6 +112,8 @@ class TableauDeBordServiceTest {
         // 10 x 100 + 2 x 50 = 1100
         assertThat(tdb.valeurStock()).isEqualByComparingTo("1100.00");
         assertThat(tdb.commandesEnCours()).isEqualTo(1);
+        assertThat(tdb.commandesEnAttente()).isEqualTo(1);
+        assertThat(tdb.commandesValidees()).isZero();
         assertThat(tdb.produitsSousSeuil()).isEqualTo(1);
     }
 
@@ -259,5 +261,83 @@ class TableauDeBordServiceTest {
 
         assertThat(tdb.commandesRecentes()).hasSize(TableauDeBordService.NB_COMMANDES);
         assertThat(tdb.derniersMouvements()).hasSize(TableauDeBordService.NB_MOUVEMENTS);
+    }
+
+    // ---------- Graphique ----------
+
+    @Test
+    @DisplayName("SAD-28 : le graphique expose trois series avec des hauteurs bornees")
+    void seriesDuGraphique() {
+        Produit p = produit("A1", "Clavier", "100.00", "60.00", 500, 5);
+        sortie(p, 5, LocalDate.now());
+
+        TableauDeBord tdb = service.construire();
+
+        assertThat(tdb.series()).hasSize(3);
+        assertThat(tdb.series()).extracting(TableauDeBord.Serie::cle)
+                .containsExactly("jour", "mois", "annee");
+
+        TableauDeBord.Serie jour = tdb.series().get(0);
+        assertThat(jour.barres()).hasSize(TableauDeBordService.NB_JOURS);
+        assertThat(jour.estVide()).isFalse();
+        assertThat(jour.totalCa()).isEqualByComparingTo("500.00");
+        assertThat(jour.totalMarge()).isEqualByComparingTo("200.00");
+
+        // La plus grande valeur de la serie donne la barre a 100 %.
+        TableauDeBord.Barre derniere = jour.barres().get(jour.barres().size() - 1);
+        assertThat(derniere.hauteurCa()).isEqualTo(100);
+        assertThat(derniere.hauteurMarge()).isEqualTo(40);   // 200 / 500
+        assertThat(derniere.margeNegative()).isFalse();
+
+        assertThat(jour.barres()).allSatisfy(b -> {
+            assertThat(b.hauteurCa()).isBetween(0, 100);
+            assertThat(b.hauteurMarge()).isBetween(0, 100);
+        });
+    }
+
+    @Test
+    @DisplayName("SAD-28 : sans vente, toutes les barres sont a zero")
+    void grapheVide() {
+        produit("A1", "Jamais vendu", "100.00", "60.00", 50, 5);
+
+        TableauDeBord tdb = service.construire();
+
+        assertThat(tdb.series()).allSatisfy(s -> {
+            assertThat(s.estVide()).isTrue();
+            assertThat(s.barres()).allSatisfy(b -> assertThat(b.hauteurCa()).isZero());
+        });
+    }
+
+    @Test
+    @DisplayName("SAD-28 : une marge negative est signalee sur la barre")
+    void grapheMargeNegative() {
+        Produit p = produit("A1", "Vendu a perte", "10.00", "15.00", 10, 1);
+        sortie(p, 2, LocalDate.now());
+
+        TableauDeBord tdb = service.construire();
+
+        TableauDeBord.Serie jour = tdb.series().get(0);
+        TableauDeBord.Barre derniere = jour.barres().get(jour.barres().size() - 1);
+        assertThat(derniere.margeNegative()).isTrue();
+        assertThat(derniere.hauteurMarge()).isPositive();   // mesuree en valeur absolue
+    }
+
+    @Test
+    @DisplayName("SAD-28 : les commandes ouvertes se detaillent en attente et validees")
+    void detailDesCommandesOuvertes() {
+        commandes.saveAndFlush(commande("CMD-1", StatutCommande.EN_ATTENTE));
+        commandes.saveAndFlush(commande("CMD-2", StatutCommande.VALIDEE));
+        commandes.saveAndFlush(commande("CMD-3", StatutCommande.VALIDEE));
+        commandes.saveAndFlush(commande("CMD-4", StatutCommande.LIVREE));
+        commandes.saveAndFlush(commande("CMD-5", StatutCommande.ANNULEE));
+
+        TableauDeBord tdb = service.construire();
+
+        // Ouvertes = ni livrees ni annulees.
+        assertThat(tdb.commandesEnCours()).isEqualTo(3);
+        assertThat(tdb.commandesEnAttente()).isEqualTo(1);
+        assertThat(tdb.commandesValidees()).isEqualTo(2);
+        assertThat(tdb.commandesEnAttente() + tdb.commandesValidees())
+                .isEqualTo(tdb.commandesEnCours());
     }
 }

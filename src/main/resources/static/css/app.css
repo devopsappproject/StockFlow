@@ -860,26 +860,251 @@ table.data tbody tr.row-sous-seuil:hover td { background: #ffdedb; }
   .form-grid { grid-template-columns: 1fr; }
 }
 
-/* ---------- Statistiques par periode (tableau de bord) ---------- */
+/* ============================================================
+   7. Tableau de bord : bento grid, tuiles et graphique
+   ============================================================ */
 
-.periode-groupes {
+/* ---------- Tuiles d'indicateurs ---------- */
+
+.tuiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
-.periode-titre {
-  font-size: 12px;
-  font-weight: 700;
+.tuile {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: box-shadow .15s;
+}
+.tuile:hover { box-shadow: var(--shadow-md); }
+
+.tuile-tete {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.tuile-libelle {
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
   color: var(--ink-500);
-  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-table.periode-table { font-size: 13px; }
-table.periode-table th { padding: 6px 10px; }
-table.periode-table td { padding: 7px 10px; }
-table.periode-table tbody tr:hover { background: var(--surface-sunken); }
+/* Les montants peuvent etre longs : on reduit la taille plutot que de
+   laisser le texte deborder ou passer a la ligne. */
+.tuile-valeur {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+  color: var(--ink-900);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tuile-valeur.montant { font-size: 19px; }
+.tuile-valeur .unite { font-size: .62em; font-weight: 500; color: var(--ink-500); margin-left: 2px; }
+
+.tuile-aide {
+  font-size: 11.5px;
+  color: var(--ink-500);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tuile-aide strong { color: var(--ink-700); font-variant-numeric: tabular-nums; }
+
+/* ---------- Bento grid ---------- */
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  /* Les cartes d'une meme rangee s'alignent sur la plus haute : une carte
+     courte a cote d'une longue donnerait une grille bancale. */
+  align-items: stretch;
+}
+
+.bento > * { min-width: 0; }
+.bento-6 { grid-column: span 6; }
+.bento-4 { grid-column: span 4; }
+.bento-3 { grid-column: span 3; }
+.bento-2 { grid-column: span 2; }
+
+.bento .card { height: 100%; display: flex; flex-direction: column; }
+.bento .card > .table-interne { flex: 1; overflow: hidden; }
+
+.card-head .compteur {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-500);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Tableau pose directement dans une carte bento */
+table.compact { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.compact th {
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+  padding: 8px 16px;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+table.compact td {
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+table.compact tbody tr:last-child td { border-bottom: none; }
+table.compact tbody tr:hover { background: var(--brand-050); }
+table.compact .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.compact .principal { font-weight: 500; }
+table.compact .secondaire { font-size: 11px; color: var(--ink-500); }
+
+/* ---------- Graphique en barres ---------- */
+
+.graphe-onglets {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.graphe-onglet {
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-500);
+  padding: 4px 11px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.graphe-onglet:hover { color: var(--ink-900); }
+.graphe-onglet.actif {
+  background: var(--surface);
+  color: var(--ink-900);
+  box-shadow: var(--shadow-sm);
+}
+
+.graphe-panneau { display: none; }
+.graphe-panneau.actif { display: block; }
+
+.graphe-legende {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-500);
+  margin-bottom: 14px;
+}
+.graphe-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.puce { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.puce-ca { background: var(--brand-600); }
+.puce-marge { background: var(--green-600); }
+
+.graphe {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 190px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.graphe-groupe {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+}
+
+.barre {
+  width: 50%;
+  max-width: 26px;
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+  transition: opacity .15s;
+}
+.graphe-groupe:hover .barre { opacity: .85; }
+.barre-ca { background: var(--brand-600); }
+.barre-marge { background: var(--green-600); }
+.barre-marge.negative { background: var(--red-600); }
+
+.graphe-axe {
+  display: flex;
+  gap: 10px;
+  padding: 8px 2px 0;
+}
+.graphe-axe span {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--ink-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graphe-pied {
+  display: flex;
+  gap: 24px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.graphe-total-libelle {
+  font-size: 11px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+.graphe-total-valeur {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-900);
+}
 
 .negatif { color: var(--red-600); }
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+  .tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bento-4, .bento-3, .bento-2 { grid-column: span 6; }
+}
+
+@media (max-width: 640px) {
+  .tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .graphe { height: 150px; }
+}

@@ -42,6 +42,9 @@ public interface CommandeRepository extends JpaRepository<Commande, Long> {
     @Query("select count(c) from Commande c where c.statut in (ma.isga.stockflow.model.StatutCommande.EN_ATTENTE, ma.isga.stockflow.model.StatutCommande.VALIDEE)")
     long compterEnCours();
 
+    /** Commandes par statut, pour detailler le chiffre des commandes ouvertes. */
+    long countByStatut(ma.isga.stockflow.model.StatutCommande statut);
+
     /** Dernieres commandes, fournisseur charge pour l'affichage. */
     @EntityGraph(attributePaths = "fournisseur")
     @Query("select c from Commande c order by c.dateCommande desc, c.id desc")

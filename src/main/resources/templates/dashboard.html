@@ -6,7 +6,6 @@
 </head>
 
 <body>
-
 <div class="app-shell">
 
     <header th:replace="~{fragments/layout :: header}"></header>
@@ -28,307 +27,401 @@
 
             <div th:replace="~{fragments/layout :: messages}"></div>
 
-            <!-- ============ Indicateurs de synthese ============ -->
-            <div class="stat-grid">
+            <!-- ============ Cinq indicateurs epingles ============ -->
+            <div class="tuiles">
 
-                <div class="stat">
-                    <div class="stat-label">
+                <div class="tuile">
+                    <div class="tuile-tete">
                         <span class="stat-icon icon-blue">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M20 7 12 3 4 7v10l8 4 8-4V7Z"></path><path d="m4 7 8 4 8-4"></path>
                             </svg>
                         </span>
-                        Produits actifs
+                        <span class="tuile-libelle">Produits</span>
                     </div>
-                    <div class="stat-value" th:text="${tdb.nombreProduits}">0</div>
-                    <div class="stat-help">References au catalogue</div>
+                    <div class="tuile-valeur" th:text="${tdb.nombreProduits}">0</div>
+                    <div class="tuile-aide">References actives</div>
                 </div>
 
-                <div class="stat">
-                    <div class="stat-label">
+                <div class="tuile">
+                    <div class="tuile-tete">
                         <span class="stat-icon icon-green">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 2v20"></path>
                                 <path d="M17 7c0-1.7-2.2-3-5-3s-5 1.3-5 3 2.2 2.7 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.3-5-3"></path>
                             </svg>
                         </span>
-                        Valeur du stock
+                        <span class="tuile-libelle">Valeur du stock</span>
                     </div>
-                    <div class="stat-value"
-                         th:text="${#numbers.formatDecimal(tdb.valeurStock, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">0,00 DH</div>
-                    <div class="stat-help">Au prix de vente</div>
+                    <div class="tuile-valeur montant"
+                         th:title="${#numbers.formatDecimal(tdb.valeurStock, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">
+                        <span th:text="${#numbers.formatDecimal(tdb.valeurStock, 1, 'WHITESPACE', 2, 'COMMA')}">0,00</span><span class="unite">DH</span>
+                    </div>
+                    <div class="tuile-aide">Au prix de vente</div>
                 </div>
 
-                <div class="stat">
-                    <div class="stat-label">
+                <div class="tuile">
+                    <div class="tuile-tete">
                         <span class="stat-icon"
                               th:classappend="${tdb.produitsSousSeuil > 0} ? 'icon-red' : 'icon-green'">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6Z"></path>
                                 <path d="M10 19a2 2 0 0 0 4 0"></path>
                             </svg>
                         </span>
-                        A reapprovisionner
+                        <span class="tuile-libelle">A commander</span>
                     </div>
-                    <div class="stat-value" th:text="${tdb.produitsSousSeuil}">0</div>
-                    <div class="stat-help">
-                        <span th:text="${tdb.nombreRupturesSeches()}">0</span> en rupture seche
+                    <div class="tuile-valeur" th:text="${tdb.produitsSousSeuil}">0</div>
+                    <div class="tuile-aide">
+                        <strong th:text="${tdb.nombreRupturesSeches()}">0</strong> en rupture
                     </div>
                 </div>
 
-                <div class="stat">
-                    <div class="stat-label">
+                <div class="tuile">
+                    <div class="tuile-tete">
                         <span class="stat-icon icon-amber">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M9 11V7a3 3 0 0 1 6 0v4"></path>
                                 <rect x="4" y="11" width="16" height="10" rx="2"></rect>
                             </svg>
                         </span>
-                        Commandes en cours
+                        <span class="tuile-libelle">Commandes ouvertes</span>
                     </div>
-                    <div class="stat-value" th:text="${tdb.commandesEnCours}">0</div>
-                    <div class="stat-help">En attente ou validees</div>
+                    <div class="tuile-valeur" th:text="${tdb.commandesEnCours}">0</div>
+                    <!-- Detaille le chiffre : "ouvertes" = pas encore livrees, ce qui
+                         couvre les commandes en attente ET celles deja validees. -->
+                    <div class="tuile-aide">
+                        <strong th:text="${tdb.commandesEnAttente}">0</strong> en attente &middot;
+                        <strong th:text="${tdb.commandesValidees}">0</strong> validee(s)
+                    </div>
                 </div>
 
-                <div class="stat" th:with="jour=${tdb.margeParJour[#lists.size(tdb.margeParJour) - 1]}">
-                    <div class="stat-label">
+                <div class="tuile" th:with="jour=${tdb.margeParJour[#lists.size(tdb.margeParJour) - 1]}">
+                    <div class="tuile-tete">
                         <span class="stat-icon icon-purple">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M3 17l6-6 4 4 7-7"></path><path d="M14 8h6v6"></path>
                             </svg>
                         </span>
-                        Marge du jour
+                        <span class="tuile-libelle">Marge du jour</span>
                     </div>
-                    <div class="stat-value"
-                         th:text="${#numbers.formatDecimal(jour.marge, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">0,00 DH</div>
-                    <div class="stat-help" th:text="${jour.quantite} + ' unite(s) vendue(s)'">0 unite(s)</div>
+                    <div class="tuile-valeur montant"
+                         th:classappend="${jour.marge.signum() &lt; 0} ? 'negatif'"
+                         th:title="${#numbers.formatDecimal(jour.marge, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">
+                        <span th:text="${#numbers.formatDecimal(jour.marge, 1, 'WHITESPACE', 2, 'COMMA')}">0,00</span><span class="unite">DH</span>
+                    </div>
+                    <div class="tuile-aide">
+                        <strong th:text="${jour.quantite}">0</strong> unite(s) vendue(s)
+                    </div>
                 </div>
             </div>
 
-            <!-- ============ Produits a reapprovisionner ============ -->
-            <div class="section-title">Produits a reapprovisionner</div>
+            <!-- ============ Bento grid ============ -->
+            <div class="bento">
 
-            <div class="table-wrap">
-                <table class="data">
-                    <thead>
-                    <tr>
-                        <th>Produit</th>
-                        <th>Fournisseur</th>
-                        <th>Stock</th>
-                        <th>Seuil</th>
-                        <th>Etat</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="p : ${tdb.ruptures}">
-                        <td>
-                            <span class="cell-user-name" th:text="${p.nom}">Produit</span><br>
-                            <span class="cell-user-mail mono" th:text="${p.reference}">REF</span>
-                        </td>
-                        <td th:text="${p.fournisseur != null} ? ${p.fournisseur.nom} : '-'">Fournisseur</td>
-                        <td><strong th:text="${p.stockActuel}">0</strong></td>
-                        <td class="muted" th:text="${p.seuil}">0</td>
-                        <td>
-                            <span class="badge badge-red" th:if="${p.estEnRupture()}">
-                                <span class="dot"></span>Rupture
+                <!-- Graphique : chiffre d'affaires et marge -->
+                <div class="bento-6">
+                    <div class="card">
+                        <div class="card-head">
+                            <h2 class="card-title">Chiffre d'affaires et marge</h2>
+                            <span class="compteur">
+                                <span class="graphe-onglets" id="grapheOnglets">
+                                    <button type="button" class="graphe-onglet"
+                                            th:each="s, i : ${tdb.series}"
+                                            th:classappend="${i.first} ? 'actif'"
+                                            th:attr="data-cible=${s.cle}"
+                                            th:text="${s.titre}">Par jour</button>
+                                </span>
                             </span>
-                            <span class="badge badge-amber" th:unless="${p.estEnRupture()}">
-                                <span class="dot"></span>Sous le seuil
-                            </span>
-                        </td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(tdb.ruptures)}">
-                        <td colspan="5">
-                            <div class="empty">
-                                <div class="empty-title">Aucun produit a reapprovisionner</div>
-                                <div class="small">Tous les stocks sont au-dessus de leur seuil.</div>
+                        </div>
+
+                        <div class="card-body">
+                            <div class="graphe-legende">
+                                <span><i class="puce puce-ca"></i> Chiffre d'affaires</span>
+                                <span><i class="puce puce-marge"></i> Marge</span>
+                                <span class="muted" style="margin-left:auto">Montants en DH</span>
                             </div>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
 
-            <!-- ============ Produits les plus vendus ============ -->
-            <div class="section-title">Produits les plus vendus</div>
+                            <div class="graphe-panneau" th:each="s, i : ${tdb.series}"
+                                 th:classappend="${i.first} ? 'actif'"
+                                 th:attr="data-serie=${s.cle}">
 
-            <div class="table-wrap">
-                <table class="data">
-                    <thead>
-                    <tr>
-                        <th>Produit</th>
-                        <th>Quantite vendue</th>
-                        <th>Chiffre d'affaires</th>
-                        <th>Marge</th>
-                        <th>Taux</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="v : ${tdb.populaires}">
-                        <td>
-                            <span class="cell-user-name" th:text="${v.produit.nom}">Produit</span><br>
-                            <span class="cell-user-mail mono" th:text="${v.produit.reference}">REF</span>
-                        </td>
-                        <td><strong th:text="${v.quantite}">0</strong></td>
-                        <td th:text="${#numbers.formatDecimal(v.chiffreAffaires, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">0,00 DH</td>
-                        <td th:text="${#numbers.formatDecimal(v.marge, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">0,00 DH</td>
-                        <td>
-                            <span class="badge"
-                                  th:classappend="${v.marge.signum() > 0} ? 'badge-green' : 'badge-neutral'"
-                                  th:text="${#numbers.formatDecimal(v.tauxDeMarge(), 1, 'WHITESPACE', 1, 'COMMA')} + ' %'">0 %</span>
-                        </td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(tdb.populaires)}">
-                        <td colspan="5">
-                            <div class="empty">
-                                <div class="empty-title">Aucune vente enregistree</div>
-                                <div class="small">
-                                    Les sorties de stock des 90 derniers jours alimentent ce classement.
+                                <div class="graphe">
+                                    <div class="graphe-groupe" th:each="b : ${s.barres}"
+                                         th:title="${b.libelle} + ' : ' +
+                                                   ${#numbers.formatDecimal(b.chiffreAffaires, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH de CA, ' +
+                                                   ${#numbers.formatDecimal(b.marge, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH de marge'">
+                                        <span class="barre barre-ca"
+                                              th:style="'height:' + ${b.hauteurCa} + '%'"></span>
+                                        <span class="barre barre-marge"
+                                              th:classappend="${b.margeNegative()} ? 'negative'"
+                                              th:style="'height:' + ${b.hauteurMarge} + '%'"></span>
+                                    </div>
                                 </div>
+
+                                <div class="graphe-axe">
+                                    <span th:each="b : ${s.barres}" th:text="${b.libelle}">01/01</span>
+                                </div>
+
+                                <div class="graphe-pied">
+                                    <div>
+                                        <div class="graphe-total-libelle">Chiffre d'affaires</div>
+                                        <div class="graphe-total-valeur"
+                                             th:text="${#numbers.formatDecimal(s.totalCa, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">0,00 DH</div>
+                                    </div>
+                                    <div>
+                                        <div class="graphe-total-libelle">Marge</div>
+                                        <div class="graphe-total-valeur"
+                                             th:classappend="${s.totalMarge.signum() &lt; 0} ? 'negatif'"
+                                             th:text="${#numbers.formatDecimal(s.totalMarge, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">0,00 DH</div>
+                                    </div>
+                                </div>
+
+                                <p class="help" th:if="${s.estVide()}" style="margin-top:12px">
+                                    Aucune vente sur cette periode. Les sorties de stock alimentent ce graphique.
+                                </p>
                             </div>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- ============ Chiffre d'affaires et marge ============ -->
-            <div class="section-title">Chiffre d'affaires et marge</div>
-
-            <div class="card">
-                <div class="card-head">
-                    <h2 class="card-title">Evolution</h2>
-                    <span style="flex:1"></span>
-                    <span class="small muted">
-                        Cumul sur la periode analysee :
-                        <strong th:text="${#numbers.formatDecimal(tdb.totalPeriode.marge, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">0,00 DH</strong>
-                        de marge
-                    </span>
-                </div>
-
-                <div class="card-body">
-                    <div class="periode-groupes">
-                        <div th:replace="~{fragments/periode :: periode('Par jour', ${tdb.margeParJour})}"></div>
-                        <div th:replace="~{fragments/periode :: periode('Par mois', ${tdb.margeParMois})}"></div>
-                        <div th:replace="~{fragments/periode :: periode('Par annee', ${tdb.margeParAnnee})}"></div>
-                    </div>
-
-                    <p class="help" style="margin-top:14px">
-                        La marge vaut quantite vendue x (prix de vente - prix d'achat).
-                        Un produit dont le prix d'achat n'est pas renseigne compte pour une
-                        marge egale a son prix de vente.
-                    </p>
-                </div>
-            </div>
-
-            <!-- ============ Commandes recentes ============ -->
-            <div class="section-title">Commandes recentes</div>
-
-            <div class="table-wrap">
-                <table class="data">
-                    <thead>
-                    <tr>
-                        <th>Numero</th>
-                        <th>Fournisseur</th>
-                        <th>Date</th>
-                        <th>Montant</th>
-                        <th>Statut</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="c : ${tdb.commandesRecentes}">
-                        <td>
-                            <a th:href="@{/commandes/{id}(id=${c.id})}" class="mono" th:text="${c.numero}">CMD-001</a>
-                        </td>
-                        <td th:text="${c.fournisseur != null} ? ${c.fournisseur.nom} : '-'">Fournisseur</td>
-                        <td class="muted small"
-                            th:text="${c.dateCommande != null} ? ${#temporals.format(c.dateCommande, 'dd/MM/yyyy')} : '-'">01/01/2026</td>
-                        <td th:text="${#numbers.formatDecimal(c.montant, 1, 'WHITESPACE', 2, 'COMMA')} + ' DH'">0,00 DH</td>
-                        <td>
-                            <span class="badge badge-green" th:if="${c.statut.name() == 'LIVREE'}"
-                                  th:text="${c.statut.libelle}">Livree</span>
-                            <span class="badge badge-red" th:if="${c.statut.name() == 'ANNULEE'}"
-                                  th:text="${c.statut.libelle}">Annulee</span>
-                            <span class="badge badge-blue" th:if="${c.statut.name() == 'VALIDEE'}"
-                                  th:text="${c.statut.libelle}">Validee</span>
-                            <span class="badge badge-amber" th:if="${c.statut.name() == 'EN_ATTENTE'}"
-                                  th:text="${c.statut.libelle}">En attente</span>
-                        </td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(tdb.commandesRecentes)}">
-                        <td colspan="5">
-                            <div class="empty">
-                                <div class="empty-title">Aucune commande</div>
-                            </div>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- ============ Derniers mouvements ============ -->
-            <div class="section-title">Derniers mouvements de stock</div>
-
-            <div class="table-wrap">
-                <table class="data">
-                    <thead>
-                    <tr>
-                        <th>Type</th>
-                        <th>Produit</th>
-                        <th>Quantite</th>
-                        <th>Motif</th>
-                        <th>Utilisateur</th>
-                        <th>Date</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="m : ${tdb.derniersMouvements}">
-                        <td>
-                            <span class="badge"
-                                  th:classappend="${m.type == 'ENTREE'} ? 'badge-green' : 'badge-amber'"
-                                  th:text="${m.type}">ENTREE</span>
-                        </td>
-                        <td th:text="${m.produit != null} ? ${m.produit.nom} : '-'">Produit</td>
-                        <td><strong th:text="${m.quantite}">0</strong></td>
-                        <td class="muted small" th:text="${#strings.isEmpty(m.motif)} ? '-' : ${m.motif}">-</td>
-                        <td class="muted small" th:text="${m.utilisateur}">admin</td>
-                        <td class="muted small"
-                            th:text="${#temporals.format(m.date, 'dd/MM/yyyy HH:mm')}">01/01/2026 00:00</td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(tdb.derniersMouvements)}">
-                        <td colspan="6">
-                            <div class="empty">
-                                <div class="empty-title">Aucun mouvement enregistre</div>
-                            </div>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- ============ Comptes (administrateurs) ============ -->
-            <div class="section-title" sec:authorize="hasRole('ADMINISTRATEUR')">Comptes</div>
-
-            <div class="stat-grid" sec:authorize="hasRole('ADMINISTRATEUR')">
-                <div class="stat">
-                    <div class="stat-label">Utilisateurs</div>
-                    <div class="stat-value" th:text="${nombreUtilisateurs}">0</div>
-                    <div class="stat-help">
-                        <span th:text="${nombreActifs}">0</span> actif(s),
-                        <span th:text="${nombreAdministrateurs}">0</span> administrateur(s)
+                        </div>
                     </div>
                 </div>
-            </div>
 
+                <!-- Produits a reapprovisionner -->
+                <div class="bento-3">
+                    <div class="card">
+                        <div class="card-head">
+                            <h2 class="card-title">A reapprovisionner</h2>
+                            <span class="compteur">
+                                <span th:text="${tdb.nombreRupturesSeches()}">0</span> en rupture
+                            </span>
+                        </div>
+                        <div class="table-interne">
+                            <table class="compact">
+                                <thead>
+                                <tr>
+                                    <th>Produit</th>
+                                    <th class="num">Stock</th>
+                                    <th class="num">Seuil</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="p : ${tdb.ruptures}">
+                                    <td>
+                                        <div class="principal" th:text="${p.nom}">Produit</div>
+                                        <div class="secondaire">
+                                            <span th:text="${p.fournisseur != null} ? ${p.fournisseur.nom} : 'Sans fournisseur'">Fournisseur</span>
+                                        </div>
+                                    </td>
+                                    <td class="num">
+                                        <span class="badge" th:classappend="${p.estEnRupture()} ? 'badge-red' : 'badge-amber'"
+                                              th:text="${p.stockActuel}">0</span>
+                                    </td>
+                                    <td class="num muted" th:text="${p.seuil}">0</td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(tdb.ruptures)}">
+                                    <td colspan="3">
+                                        <div class="empty">
+                                            <div class="empty-title">Tout est approvisionne</div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Produits les plus vendus -->
+                <div class="bento-3">
+                    <div class="card">
+                        <div class="card-head">
+                            <h2 class="card-title">Meilleures ventes</h2>
+                            <span class="compteur">90 derniers jours</span>
+                        </div>
+                        <div class="table-interne">
+                            <table class="compact">
+                                <thead>
+                                <tr>
+                                    <th>Produit</th>
+                                    <th class="num">Qte</th>
+                                    <th class="num">Marge</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="v : ${tdb.populaires}">
+                                    <td>
+                                        <div class="principal" th:text="${v.produit.nom}">Produit</div>
+                                        <div class="secondaire mono" th:text="${v.produit.reference}">REF</div>
+                                    </td>
+                                    <td class="num"><strong th:text="${v.quantite}">0</strong></td>
+                                    <td class="num">
+                                        <div th:classappend="${v.marge.signum() &lt; 0} ? 'negatif'"
+                                             th:text="${#numbers.formatDecimal(v.marge, 1, 'WHITESPACE', 2, 'COMMA')}">0,00</div>
+                                        <div class="secondaire"
+                                             th:text="${#numbers.formatDecimal(v.tauxDeMarge(), 1, 'WHITESPACE', 1, 'COMMA')} + ' %'">0 %</div>
+                                    </td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(tdb.populaires)}">
+                                    <td colspan="3">
+                                        <div class="empty">
+                                            <div class="empty-title">Aucune vente</div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Commandes recentes -->
+                <div class="bento-4">
+                    <div class="card">
+                        <div class="card-head">
+                            <h2 class="card-title">Commandes recentes</h2>
+                            <span class="compteur">
+                                <a th:href="@{/commandes}">Tout voir</a>
+                            </span>
+                        </div>
+                        <div class="table-interne">
+                            <table class="compact">
+                                <thead>
+                                <tr>
+                                    <th>Numero</th>
+                                    <th>Fournisseur</th>
+                                    <th>Date</th>
+                                    <th class="num">Montant</th>
+                                    <th>Statut</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="c : ${tdb.commandesRecentes}">
+                                    <td>
+                                        <a class="mono" th:href="@{/commandes/{id}(id=${c.id})}"
+                                           th:text="${c.numero}">CMD-001</a>
+                                    </td>
+                                    <td th:text="${c.fournisseur != null} ? ${c.fournisseur.nom} : '-'">Fournisseur</td>
+                                    <td class="secondaire"
+                                        th:text="${c.dateCommande != null} ? ${#temporals.format(c.dateCommande, 'dd/MM/yyyy')} : '-'">01/01/2026</td>
+                                    <td class="num"
+                                        th:text="${#numbers.formatDecimal(c.montant, 1, 'WHITESPACE', 2, 'COMMA')}">0,00</td>
+                                    <td>
+                                        <span class="badge badge-green" th:if="${c.statut.name() == 'LIVREE'}"
+                                              th:text="${c.statut.libelle}">Livree</span>
+                                        <span class="badge badge-red" th:if="${c.statut.name() == 'ANNULEE'}"
+                                              th:text="${c.statut.libelle}">Annulee</span>
+                                        <span class="badge badge-blue" th:if="${c.statut.name() == 'VALIDEE'}"
+                                              th:text="${c.statut.libelle}">Validee</span>
+                                        <span class="badge badge-amber" th:if="${c.statut.name() == 'EN_ATTENTE'}"
+                                              th:text="${c.statut.libelle}">En attente</span>
+                                    </td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(tdb.commandesRecentes)}">
+                                    <td colspan="5">
+                                        <div class="empty">
+                                            <div class="empty-title">Aucune commande</div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Derniers mouvements -->
+                <div class="bento-2">
+                    <div class="card">
+                        <div class="card-head">
+                            <h2 class="card-title">Derniers mouvements</h2>
+                        </div>
+                        <div class="table-interne">
+                            <table class="compact">
+                                <thead>
+                                <tr>
+                                    <th>Produit</th>
+                                    <th class="num">Qte</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="m : ${tdb.derniersMouvements}">
+                                    <td>
+                                        <div class="principal"
+                                             th:text="${m.produit != null} ? ${m.produit.nom} : '-'">Produit</div>
+                                        <div class="secondaire">
+                                            <span th:text="${m.utilisateur}">admin</span> &middot;
+                                            <span th:text="${#temporals.format(m.date, 'dd/MM HH:mm')}">01/01 00:00</span>
+                                        </div>
+                                    </td>
+                                    <td class="num">
+                                        <span class="badge"
+                                              th:classappend="${m.type == 'ENTREE'} ? 'badge-green' : 'badge-amber'"
+                                              th:text="${m.quantite}">0</span>
+                                    </td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(tdb.derniersMouvements)}">
+                                    <td colspan="2">
+                                        <div class="empty">
+                                            <div class="empty-title">Aucun mouvement</div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Comptes : administrateurs uniquement -->
+                <div class="bento-6" sec:authorize="hasRole('ADMINISTRATEUR')">
+                    <div class="card">
+                        <div class="card-head">
+                            <h2 class="card-title">Comptes</h2>
+                            <span class="compteur">
+                                <a th:href="@{/utilisateurs}">Gerer</a>
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            <span class="small muted">
+                                <strong th:text="${nombreUtilisateurs}">0</strong> compte(s),
+                                <strong th:text="${nombreActifs}">0</strong> actif(s),
+                                <strong th:text="${nombreAdministrateurs}">0</strong> administrateur(s).
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
         </div>
     </main>
 </div>
 
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+
+<script>
+    // Onglets du graphique : un seul panneau visible a la fois.
+    (function () {
+        var onglets = document.getElementById('grapheOnglets');
+        if (!onglets) { return; }
+
+        onglets.addEventListener('click', function (e) {
+            var bouton = e.target.closest('.graphe-onglet');
+            if (!bouton) { return; }
+
+            var cible = bouton.dataset.cible;
+            onglets.querySelectorAll('.graphe-onglet').forEach(function (b) {
+                b.classList.toggle('actif', b === bouton);
+            });
+            document.querySelectorAll('.graphe-panneau').forEach(function (p) {
+                p.classList.toggle('actif', p.dataset.serie === cible);
+            });
+        });
+    })();
+</script>
+
 </body>
 </html>
