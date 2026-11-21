@@ -1,35 +1,39 @@
 package ma.isga.stockflow.controller;
 
 import ma.isga.stockflow.model.Role;
+import ma.isga.stockflow.service.TableauDeBordService;
 import ma.isga.stockflow.service.UtilisateurService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * Page d'accueil du tableau de bord.
+ * Page d'accueil : le tableau de bord (SAD-28).
  *
- * Sprint 1 : les indicateurs disponibles sont ceux du perimetre
- * Authentification (US-01 a US-05). Les indicateurs de stock arriveront
- * avec les sprints suivants.
+ * <p>Le controleur ne calcule rien. Il demande au {@link TableauDeBordService}
+ * un objet complet et le pose dans le modele ; la vue se contente de
+ * l'afficher.</p>
  */
 @Controller
 public class DashboardController {
 
-    private final UtilisateurService service;
+    private final TableauDeBordService tableauDeBord;
+    private final UtilisateurService utilisateurs;
 
-    public DashboardController(UtilisateurService service) {
-        this.service = service;
+    public DashboardController(TableauDeBordService tableauDeBord, UtilisateurService utilisateurs) {
+        this.tableauDeBord = tableauDeBord;
+        this.utilisateurs = utilisateurs;
     }
 
     @GetMapping("/")
     public String accueil(Model model) {
         model.addAttribute("pageActive", "dashboard");
-        model.addAttribute("nombreUtilisateurs", service.nombreTotal());
-        model.addAttribute("nombreActifs", service.nombreActifs());
-        model.addAttribute("nombreAdministrateurs", service.nombreParRole(Role.ADMINISTRATEUR));
-        model.addAttribute("nombreGestionnaires", service.nombreParRole(Role.GESTIONNAIRE));
-        model.addAttribute("derniersComptes", service.lister().stream().limit(5).toList());
+        model.addAttribute("tdb", tableauDeBord.construire());
+
+        // Indicateurs de comptes, visibles des seuls administrateurs.
+        model.addAttribute("nombreUtilisateurs", utilisateurs.nombreTotal());
+        model.addAttribute("nombreActifs", utilisateurs.nombreActifs());
+        model.addAttribute("nombreAdministrateurs", utilisateurs.nombreParRole(Role.ADMINISTRATEUR));
         return "dashboard";
     }
 }
