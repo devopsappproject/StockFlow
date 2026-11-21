@@ -22,6 +22,7 @@
                 </div>
                 <div class="flex gap-8">
                     <a class="btn btn-outline" th:href="@{/commandes}">Retour à la liste</a>
+                    <a class="btn btn-outline" th:href="@{/commandes/{id}/export.csv(id=${commande.id})}">Exporter</a>
                     <form th:if="${commande.statut.name() == 'EN_ATTENTE'}"
                           th:action="@{/commandes/{id}/valider(id=${commande.id})}" method="post" style="margin:0">
                         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
@@ -30,8 +31,12 @@
                     <form th:if="${commande.statut.name() == 'VALIDEE'}"
                           th:action="@{/commandes/{id}/receptionner(id=${commande.id})}" method="post" style="margin:0">
                         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                        <button type="submit" class="btn btn-primary">Réceptionner la commande</button>
+                        <button type="submit" class="btn btn-primary">R�ceptionner la commande</button>
                     </form>
+                    <button type="button" class="btn btn-danger" id="openAnnulerModal"
+                            th:if="${commande.statut.name() == 'EN_ATTENTE' or commande.statut.name() == 'VALIDEE'}">
+                        Annuler la commande
+                    </button>
                     <a class="btn btn-outline" th:if="${commande.statut.name() == 'EN_ATTENTE'}"
                        th:href="@{/commandes/{id}/modifier(id=${commande.id})}">Modifier la commande</a>
                 </div>
@@ -69,6 +74,10 @@
                             </span>
                         </div>
                     </div>
+                    <div th:if="${commande.motifAnnulation != null}" style="min-width:240px">
+                        <div class="small muted">Motif d'annulation</div>
+                        <div th:text="${commande.motifAnnulation}">Motif</div>
+                    </div>
                 </div>
             </div>
 
@@ -104,9 +113,68 @@
                 </table>
             </div>
 
+            <div class="modal" id="annulerModal" aria-hidden="true"
+                 th:if="${commande.statut.name() == 'EN_ATTENTE' or commande.statut.name() == 'VALIDEE'}">
+                <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="annulerTitre">
+                    <div class="modal-head">
+                        <h2 class="modal-title" id="annulerTitre">Annuler la commande</h2>
+                        <button type="button" class="btn btn-subtle btn-sm" id="closeAnnulerModal" aria-label="Fermer">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="muted mt-0">Indiquez le motif d'annulation. Cette action est définitive et ne génère aucun mouvement de stock.</p>
+                        <form th:action="@{/commandes/{id}/annuler(id=${commande.id})}" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <div class="field mb-0">
+                                <label class="label" for="motifAnnulation">Motif d'annulation <span class="req">*</span></label>
+                                <textarea class="input" id="motifAnnulation" name="motif" required maxlength="500"
+                                          style="height:100px;padding:12px;resize:vertical"
+                                          placeholder="Ex. : changement de besoin, erreur de saisie..."></textarea>
+                            </div>
+                            <div class="modal-actions">
+                                <button type="button" class="btn btn-outline" id="cancelAnnulerModal">Retour</button>
+                                <button type="submit" class="btn btn-danger">Confirmer l'annulation</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </main>
 </div>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+    (function () {
+        var modal = document.getElementById('annulerModal');
+        var openBtn = document.getElementById('openAnnulerModal');
+        if (!modal || !openBtn) { return; }
+        var closeBtn = document.getElementById('closeAnnulerModal');
+        var cancelBtn = document.getElementById('cancelAnnulerModal');
+
+        function ouvrir() {
+            modal.classList.add('open');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('modal-open');
+            var champ = document.getElementById('motifAnnulation');
+            if (champ) { champ.focus(); }
+        }
+        function fermer() {
+            modal.classList.remove('open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('modal-open');
+            openBtn.focus();
+        }
+
+        openBtn.addEventListener('click', ouvrir);
+        if (closeBtn) { closeBtn.addEventListener('click', fermer); }
+        if (cancelBtn) { cancelBtn.addEventListener('click', fermer); }
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) { fermer(); }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && modal.classList.contains('open')) { fermer(); }
+        });
+    })();
+</script>
 </body>
 </html>

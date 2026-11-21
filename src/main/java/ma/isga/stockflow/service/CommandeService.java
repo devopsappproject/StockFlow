@@ -13,12 +13,23 @@ import ma.isga.stockflow.repository.CommandeRepository;
 import ma.isga.stockflow.repository.FournisseurRepository;
 import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
+import ma.isga.stockflow.service.export.ColonneCsv;
+import ma.isga.stockflow.service.export.ExportCsvService;
+import ma.isga.stockflow.service.export.FormatCsv;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,25 +47,98 @@ public class CommandeService {
     private static final String PRODUIT_NON_PROPOSABLE =
             "Le produit selectionne n'est pas proposable pour ce fournisseur.";
 
+    public static final List<ColonneCsv<Commande>> COLONNES_EXPORT = List.of(
+            ColonneCsv.de("Numéro", c -> FormatCsv.texte(c.getNumero())),
+            ColonneCsv.de("Date", c -> FormatCsv.jour(c.getDateCommande())),
+            ColonneCsv.de("Fournisseur",
+                    c -> c.getFournisseur() == null ? "" : FormatCsv.texte(c.getFournisseur().getNom())),
+            ColonneCsv.de("Statut",
+                    c -> c.getStatut() == null ? "" : FormatCsv.texte(c.getStatut().getLibelle())),
+            ColonneCsv.de("Nombre de lignes", c -> FormatCsv.entier(c.getLignes().size())),
+            ColonneCsv.de("Montant total", c -> FormatCsv.montant(c.getMontant())),
+            ColonneCsv.de("Créée par", c -> FormatCsv.texte(c.getCreePar())));
+
+    public static final List<ColonneCsv<LigneCommande>> COLONNES_DETAIL_EXPORT = List.of(
+            ColonneCsv.de("Référence produit",
+                    l -> l.getProduit() == null ? "" : FormatCsv.texte(l.getProduit().getReference())),
+            ColonneCsv.de("Nom", l -> FormatCsv.texte(l.getDesignation())),
+            ColonneCsv.de("Quantité commandée", l -> FormatCsv.entier(l.getQuantite())),
+            ColonneCsv.de("Prix unitaire", l -> FormatCsv.montant(l.getPrixUnitaire())),
+            ColonneCsv.de("Sous-total", l -> FormatCsv.montant(l.getTotalLigne())));
     private final CommandeRepository commandes;
     private final FournisseurRepository fournisseurs;
     private final ProduitRepository produits;
     private final MouvementStockRepository mouvements;
+    private final ExportCsvService exportCsv;
+    private final AlerteStockService alertes;
 
     public CommandeService(CommandeRepository commandes,
                            FournisseurRepository fournisseurs,
                            ProduitRepository produits,
-                           MouvementStockRepository mouvements) {
+                           MouvementStockRepository mouvements,
+                           ExportCsvService exportCsv,
+                           AlerteStockService alertes) {
         this.commandes = commandes;
         this.fournisseurs = fournisseurs;
         this.produits = produits;
         this.mouvements = mouvements;
+        this.exportCsv = exportCsv;
+        this.alertes = alertes;
     }
 
     public List<Commande> filtrer(StatutCommande statut, Long fournisseurId,
                                   LocalDate debut, LocalDate fin) {
         Sort tri = Sort.by(Sort.Direction.DESC, "dateCommande").and(Sort.by(Sort.Direction.DESC, "id"));
         return commandes.filtrer(statut, fournisseurId, debut, fin, tri);
+    }
+
+    public List<Commande> listerPourExport(StatutCommande statut, Long fournisseurId,
+                                           LocalDate debut, LocalDate fin) {
+        Sort tri = Sort.by(Sort.Direction.DESC, "dateCommande").and(Sort.by(Sort.Direction.DESC, "id"));
+        return commandes.filtrerPourExport(statut, fournisseurId, debut, fin, tri);
+    }
+
+    public void ecrireCsv(Collection<Commande> commandesAExporter, OutputStream sortie) {
+        exportCsv.ecrire(commandesAExporter, COLONNES_EXPORT, sortie);
+    }
+
+    public void ecrireDetailCsv(Commande commande, OutputStream sortie) {
+        Writer writer = new BufferedWriter(new OutputStreamWriter(sortie, StandardCharsets.UTF_8), 8192);
+        try {
+            writer.write(ExportCsvService.BOM);
+            ecrireMeta(writer, "Numéro", FormatCsv.texte(commande.getNumero()));
+            ecrireMeta(writer, "Date", FormatCsv.jour(commande.getDateCommande()));
+            ecrireMeta(writer, "Fournisseur",
+                    commande.getFournisseur() == null ? "" : FormatCsv.texte(commande.getFournisseur().getNom()));
+            ecrireMeta(writer, "Statut",
+                    commande.getStatut() == null ? "" : FormatCsv.texte(commande.getStatut().getLibelle()));
+            ecrireMeta(writer, "Montant total", FormatCsv.montant(commande.getMontant()));
+            writer.write(ExportCsvService.FIN_DE_LIGNE);
+            ecrireLigneCsv(writer, COLONNES_DETAIL_EXPORT.stream().map(ColonneCsv::entete).toList());
+            for (LigneCommande ligne : commande.getLignes()) {
+                ecrireLigneCsv(writer, COLONNES_DETAIL_EXPORT.stream().map(c -> c.extraire(ligne)).toList());
+            }
+            writer.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Echec de l'ecriture de l'export CSV.", e);
+        }
+    }
+
+    private void ecrireMeta(Writer writer, String libelle, String valeur) throws IOException {
+        writer.write(ExportCsvService.echapper(libelle));
+        writer.write(ExportCsvService.SEPARATEUR);
+        writer.write(ExportCsvService.echapper(valeur == null ? "" : valeur));
+        writer.write(ExportCsvService.FIN_DE_LIGNE);
+    }
+
+    private void ecrireLigneCsv(Writer writer, List<String> valeurs) throws IOException {
+        for (int i = 0; i < valeurs.size(); i++) {
+            if (i > 0) {
+                writer.write(ExportCsvService.SEPARATEUR);
+            }
+            writer.write(ExportCsvService.echapper(valeurs.get(i)));
+        }
+        writer.write(ExportCsvService.FIN_DE_LIGNE);
     }
 
     public Commande detail(Long id) {
@@ -100,6 +184,11 @@ public class CommandeService {
 
     @Transactional
     public Commande creer(CommandeForm form) {
+        return creer(form, null);
+    }
+
+    @Transactional
+    public Commande creer(CommandeForm form, String creePar) {
         Fournisseur fournisseur = fournisseurs.findById(form.getFournisseurId())
                 .filter(f -> !f.isArchive())
                 .orElseThrow(() -> new MetierException("Fournisseur introuvable ou archive."));
@@ -118,6 +207,7 @@ public class CommandeService {
         commande.setFournisseur(fournisseur);
         commande.setDateCommande(LocalDate.now());
         commande.setStatut(StatutCommande.EN_ATTENTE);
+        commande.setCreePar(creePar);
 
         for (LigneCommandeForm ligne : lignesRenseignees) {
             Produit produit = produitProposable(ligne.getProduitId(), fournisseur.getId(), null);
@@ -215,8 +305,28 @@ public class CommandeService {
             verrouille.setStockActuel(nouveauStock);
             mouvements.save(new MouvementStock(
                     verrouille, ligne.getQuantite(), "ENTREE", motif, utilisateur));
+            alertes.verifier(verrouille);
         }
         commande.setStatut(StatutCommande.LIVREE);
+        return commandes.saveAndFlush(commande);
+    }
+
+    @Transactional
+    public Commande annuler(Long id, String motif) {
+        Commande commande = detail(id);
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE
+                && commande.getStatut() != StatutCommande.VALIDEE) {
+            throw new MetierException("Seules les commandes en attente ou validees peuvent etre annulees.");
+        }
+        if (motif == null || motif.trim().isEmpty()) {
+            throw new MetierException("Le motif d'annulation est obligatoire.");
+        }
+        String motifNettoye = motif.trim();
+        if (motifNettoye.length() > 500) {
+            throw new MetierException("Le motif d'annulation est limite a 500 caracteres.");
+        }
+        commande.setStatut(StatutCommande.ANNULEE);
+        commande.setMotifAnnulation(motifNettoye);
         return commandes.saveAndFlush(commande);
     }
 

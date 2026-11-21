@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Historique du stock')}"></head>
+<body>
+<div class="app-shell">
+<header th:replace="~{fragments/layout :: header}"></header>
+<aside th:replace="~{fragments/layout :: sidebar('stock')}"></aside>
+<main class="app-main">
+<div class="page">
+    <nav class="breadcrumb">
+        <a th:href="@{/}">Tableau de bord</a> / Stocks / Mouvements de stock
+    </nav>
+
+    <div class="page-head">
+        <div class="page-head-text">
+            <h1 class="page-title">Mouvements de stock</h1>
+            <p class="page-subtitle">Lecture seule. Dates filtrées selon le fuseau Africa/Casablanca.</p>
+        </div>
+        <div class="flex items-center gap-8">
+            <a class="btn btn-primary" th:href="@{/stock/entree}">Entrée de stock</a>
+            <a class="btn btn-outline" th:href="@{/stock/sortie}">Sortie de stock</a>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <form method="get" class="card card-pad">
+        <div class="form-grid">
+            <div class="field">
+                <label class="label" for="produitId">Produit</label>
+                <select class="select" id="produitId" name="produitId">
+                    <option value="">Tous les produits</option>
+                    <option th:each="p : ${produits}" th:value="${p.id}" th:text="${p.nom}"
+                            th:selected="${p.id == produitId}"></option>
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="type">Type</label>
+                <select class="select" id="type" name="type">
+                    <option value="">Tous les types</option>
+                    <option th:each="t : ${ {'ENTREE','SORTIE','AJUSTEMENT'} }"
+                            th:value="${t}" th:text="${t}" th:selected="${t == type}"></option>
+                </select>
+            </div>
+            <div class="field">
+                <label class="label" for="debut">Du</label>
+                <input class="input" type="date" id="debut" name="debut" th:value="${debut}">
+            </div>
+            <div class="field">
+                <label class="label" for="fin">Au</label>
+                <input class="input" type="date" id="fin" name="fin" th:value="${fin}">
+            </div>
+            <div class="field span-2">
+                <label class="label" for="utilisateur">Utilisateur (identifiant exact)</label>
+                <input class="input" id="utilisateur" name="utilisateur" th:value="${utilisateur}"
+                       placeholder="ex. admin">
+            </div>
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-subtle" th:href="@{/stock/historique}">Réinitialiser</a>
+            <button class="btn btn-primary" type="submit">Filtrer</button>
+        </div>
+    </form>
+
+    <div class="table-wrap" style="margin-top:16px" th:unless="${resultat.empty}">
+        <table class="data">
+            <thead>
+            <tr>
+                <th>Date</th>
+                <th>Produit</th>
+                <th>Type</th>
+                <th>Variation</th>
+                <th>Utilisateur</th>
+                <th>Motif</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m : ${resultat.content}">
+                <td class="muted small nowrap"
+                    th:text="${#temporals.format(m.dateLocale, 'dd/MM/yyyy HH:mm')}"></td>
+                <td class="cell-user-name" th:text="${m.produit.nom}"></td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${m.type == 'ENTREE'} ? 'badge-green' : (${m.type == 'SORTIE'} ? 'badge-red' : 'badge-amber')">
+                        <span class="dot"></span>
+                        <span th:text="${m.type}">ENTREE</span>
+                    </span>
+                </td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${m.quantite > 0} ? 'badge-green' : (${m.quantite < 0} ? 'badge-red' : 'badge-neutral')">
+                        <span class="mono" th:text="${m.quantite > 0 ? '+' + m.quantite : m.quantite}">+0</span>
+                    </span>
+                </td>
+                <td th:text="${m.utilisateur}"></td>
+                <td class="muted" th:text="${#strings.isEmpty(m.motif)} ? '—' : ${m.motif}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <div class="pagination">
+            <span class="small muted"
+                  th:text="${'Page ' + (resultat.number + 1) + ' sur ' + resultat.totalPages + ' · ' + resultat.totalElements + ' mouvements'}"></span>
+            <span class="spacer"></span>
+            <a class="page-link" th:if="${resultat.hasPrevious()}"
+               th:href="@{/stock/historique(page=${resultat.number - 1},produitId=${produitId},type=${type},debut=${debut},fin=${fin},utilisateur=${utilisateur})}">← Précédent</a>
+            <span class="page-link disabled" th:unless="${resultat.hasPrevious()}">← Précédent</span>
+            <a class="page-link" th:if="${resultat.hasNext()}"
+               th:href="@{/stock/historique(page=${resultat.number + 1},produitId=${produitId},type=${type},debut=${debut},fin=${fin},utilisateur=${utilisateur})}">Suivant →</a>
+            <span class="page-link disabled" th:unless="${resultat.hasNext()}">Suivant →</span>
+        </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:16px" th:if="${resultat.empty}">
+        <div class="empty">
+            <div class="empty-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12h4l3-8 4 16 3-8h4"></path>
+                </svg>
+            </div>
+            <div class="empty-title">Aucun mouvement pour ces filtres</div>
+            <div class="small">Modifiez les critères ou réinitialisez la recherche.</div>
+        </div>
+    </div>
+</div>
+</main>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

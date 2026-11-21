@@ -4,7 +4,7 @@
 <body><div class="app-shell">
 <header th:replace="~{fragments/layout :: header}"></header>
 <aside th:replace="~{fragments/layout :: sidebar('mouvements')}"></aside>
-<main class="app-main"><div class="page" style="max-width:720px">
+<main class="app-main"><div class="page" style="max-width:720px"><a th:href="@{/stock/historique}">Retour aux mouvements</a>
 <h1 class="page-title" th:text="${sortie} ? 'Sortie de stock' : 'Entrée de stock'"></h1>
 <div th:replace="~{fragments/layout :: messages}"></div>
 <p th:if="${#lists.isEmpty(produits)}">Ajoutez un produit actif au catalogue pour enregistrer un mouvement.</p>
