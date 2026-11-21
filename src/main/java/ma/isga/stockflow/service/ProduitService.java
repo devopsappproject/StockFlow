@@ -235,11 +235,17 @@ public class ProduitService {
         produit.setDescription(form.getDescription());
         produit.setPrixAchat(form.getPrixAchat());
 
+        Produit enregistre;
         try {
-            return repository.saveAndFlush(produit);
+            enregistre = repository.saveAndFlush(produit);
         } catch (DataIntegrityViolationException e) {
             throw new MetierException("La reference " + reference + " existe deja.");
         }
+
+        // Un produit peut naitre deja sous son seuil : l'alerte doit exister
+        // des la creation, sans attendre un premier mouvement de stock (SAD-48).
+        alertes.verifier(enregistre);
+        return enregistre;
     }
 
     /**
@@ -282,7 +288,12 @@ public class ProduitService {
         produit.setFournisseur(fournisseur);
         // Ni reference ni stockActuel : voir le Javadoc de la methode.
 
-        return repository.saveAndFlush(produit);
+        Produit enregistre = repository.saveAndFlush(produit);
+
+        // Le stock n'a pas bouge, mais le seuil a pu changer : monter le seuil
+        // fait passer le produit en alerte, le descendre l'en fait sortir.
+        alertes.verifier(enregistre);
+        return enregistre;
     }
 
     // ---------- Archivage / reactivation (US-08) ----------
@@ -299,6 +310,9 @@ public class ProduitService {
         if (!produit.isArchive()) {
             produit.setArchive(true);
             repository.save(produit);
+            // Un produit sorti du catalogue n'est plus a reapprovisionner :
+            // son alerte ne doit plus peser sur le compteur (SAD-48).
+            alertes.verifier(produit);
         }
         return produit;
     }
@@ -310,6 +324,9 @@ public class ProduitService {
         if (produit.isArchive()) {
             produit.setArchive(false);
             repository.save(produit);
+            // Le produit revient au catalogue : si son stock est toujours sous
+            // le seuil, l'alerte doit etre relevee (SAD-48).
+            alertes.verifier(produit);
         }
         return produit;
     }

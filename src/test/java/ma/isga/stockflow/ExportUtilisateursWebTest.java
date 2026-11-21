@@ -150,12 +150,16 @@ class ExportUtilisateursWebTest {
     @DisplayName("US-36 : la reponse declare un telechargement CSV horodate")
     @WithMockUser(username = "younes@stockflow.ma", roles = "ADMINISTRATEUR")
     void entetesTelechargement() throws Exception {
-        mockMvc.perform(get("/utilisateurs/export"))
-                .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8"))
-                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-                        org.hamcrest.Matchers.matchesPattern(
-                                "attachment; filename=\"stockflow_utilisateurs_\\d{8}_\\d{4}\\.csv\"")));
+        // Passe par exporter() comme les autres : sans le second dispatch, le
+        // thread d'ecriture du StreamingResponseBody survit au test et modifie
+        // la MockHttpServletResponse pendant qu'on la lit, ce qui provoquait
+        // une ConcurrentModificationException intermittente.
+        MvcResult resultat = exporter(get("/utilisateurs/export"));
+
+        assertThat(resultat.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultat.getResponse().getContentType()).isEqualTo("text/csv; charset=UTF-8");
+        assertThat(resultat.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION))
+                .matches("attachment; filename=\"stockflow_utilisateurs_\\d{8}_\\d{4}\\.csv\"");
     }
 
     @Test
