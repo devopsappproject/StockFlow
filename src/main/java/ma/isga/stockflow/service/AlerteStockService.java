@@ -46,19 +46,21 @@ public class AlerteStockService {
         if (produit == null || produit.getId() == null) {
             return;
         }
-        var existante = alertes.findByProduitIdAndResolueFalse(produit.getId());
+        List<AlerteStock> existantes = alertes.findByProduitIdAndResolueFalseOrderByDateCreationDesc(produit.getId());
 
         if (produit.isArchive() || !produit.estSousSeuil()) {
-            existante.ifPresent(AlerteStock::resoudre);
+            existantes.forEach(AlerteStock::resoudre);
             return;
         }
 
         String message = message(produit);
-        if (existante.isPresent()) {
-            existante.get().actualiser(produit.getStockActuel(), produit.getSeuil(), message);
-        } else {
+        if (existantes.isEmpty()) {
             alertes.save(new AlerteStock(produit, produit.getStockActuel(), produit.getSeuil(), message));
+            return;
         }
+
+        existantes.get(0).actualiser(produit.getStockActuel(), produit.getSeuil(), message);
+        existantes.stream().skip(1).forEach(AlerteStock::resoudre);
     }
 
     public List<AlerteStock> alertesNonResolues(Long produitId) {
@@ -102,10 +104,14 @@ public class AlerteStockService {
 
         // 1. Tout produit actif sous son seuil doit porter une alerte.
         for (Produit produit : produits.produitsAReapprovisionner(Pageable.unpaged())) {
-            if (alertes.findByProduitIdAndResolueFalse(produit.getId()).isEmpty()) {
+            List<AlerteStock> existantes = alertes.findByProduitIdAndResolueFalseOrderByDateCreationDesc(produit.getId());
+            if (existantes.isEmpty()) {
                 alertes.save(new AlerteStock(produit, produit.getStockActuel(),
                         produit.getSeuil(), message(produit)));
                 levees++;
+            } else if (existantes.size() > 1) {
+                existantes.stream().skip(1).forEach(AlerteStock::resoudre);
+                resolues += existantes.size() - 1;
             }
         }
 

@@ -26,21 +26,22 @@ class MouvementStockTest {
         var produit = produits.save(new Produit("STOCK-TEST", "Article", BigDecimal.TEN, 10, 5, null));
         service.enregistrer(produit.getId(), 3, "Livraison", "gestionnaire");
         assertThat(produit.getStockActuel()).isEqualTo(13);
-        assertThat(alertes.findByProduitIdAndResolueFalse(produit.getId())).isEmpty();
+        assertThat(alertes.findByProduitIdAndResolueFalseOrderByDateCreationDesc(produit.getId())).isEmpty();
 
         service.sortir(produit.getId(), 9, "Vente", "gestionnaire");
         assertThat(produit.getStockActuel()).isEqualTo(4);
-        assertThat(alertes.findByProduitIdAndResolueFalse(produit.getId())).isPresent().get()
-                .satisfies(a -> {
-                    assertThat(a.getMessage()).contains("STOCK-TEST", "Article", "stock actuel 4", "seuil 5");
-                    assertThat(a.getStockActuel()).isEqualTo(4);
-                    assertThat(a.getSeuil()).isEqualTo(5);
-                });
+        var actives = alertes.findByProduitIdAndResolueFalseOrderByDateCreationDesc(produit.getId());
+        assertThat(actives).hasSize(1);
+        assertThat(actives.get(0)).satisfies(a -> {
+            assertThat(a.getMessage()).contains("STOCK-TEST", "Article", "stock actuel 4", "seuil 5");
+            assertThat(a.getStockActuel()).isEqualTo(4);
+            assertThat(a.getSeuil()).isEqualTo(5);
+        });
 
         assertThatThrownBy(() -> service.sortir(produit.getId(), 5, "", "gestionnaire"))
                 .isInstanceOf(MetierException.class);
         assertThat(produit.getStockActuel()).isEqualTo(4);
-        assertThat(alertes.findByProduitIdAndResolueFalse(produit.getId())).isPresent();
+        assertThat(alertes.findByProduitIdAndResolueFalseOrderByDateCreationDesc(produit.getId())).isNotEmpty();
         assertThat(mouvements.findAll()).hasSize(2).allSatisfy(m -> {
             assertThat(m.getDate()).isNotNull();
             assertThat(m.getUtilisateur()).isEqualTo("gestionnaire");

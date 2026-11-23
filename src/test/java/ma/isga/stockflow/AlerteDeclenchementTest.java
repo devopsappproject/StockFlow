@@ -248,6 +248,33 @@ class AlerteDeclenchementTest {
     }
 
     @Test
+    @DisplayName("SAD-48 : la reconciliation resout les doublons d'alertes actives d'un produit")
+    void reconciliationResoutLesDoublons() {
+        Produit produit = enBase("REF-019", "Ruban adhesif", 1, 5);
+        alertes.saveAndFlush(new AlerteStock(produit, 1, 5, "Premiere alerte"));
+        alertes.saveAndFlush(new AlerteStock(produit, 1, 5, "Deuxieme alerte"));
+
+        AlerteStockService.Bilan bilan = alerteService.reconcilier();
+
+        assertThat(bilan.levees()).isZero();
+        assertThat(bilan.resolues()).isEqualTo(1);
+        assertThat(actives(produit.getId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("SAD-48 : verifier resout les doublons d'alertes actives d'un produit")
+    void verifierResoutLesDoublons() {
+        Produit produit = produitService.creer(formulaire("REF-020", "Crayon", 1, 5));
+        alertes.saveAndFlush(new AlerteStock(produit, 1, 5, "Doublon"));
+
+        assertThat(actives(produit.getId())).hasSize(2);
+
+        alerteService.verifier(produit);
+
+        assertThat(actives(produit.getId())).hasSize(1);
+    }
+
+    @Test
     @DisplayName("SAD-48 : la regle d'une seule alerte active par produit est respectee")
     void uneSeuleAlerteActiveParProduit() {
         Produit produit = produitService.creer(formulaire("REF-018", "Disque dur", 1, 5));
