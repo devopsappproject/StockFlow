@@ -16,8 +16,8 @@
 </select></div>
 <div class="field"><label class="label" for="quantite" th:text="${sortie} ? 'Quantité à retirer *' : 'Quantité à ajouter *'">Quantité *</label>
 <input class="input" id="quantite" name="quantite" type="number" min="1" max="2147483647" step="1" required th:value="${quantite}"></div>
-<div class="field"><label class="label" for="motif">Motif</label>
-<textarea class="input" style="height:90px;padding:12px" id="motif" name="motif" maxlength="500" th:text="${motif}"></textarea></div>
+<div class="field"><label class="label" for="motif">Motif *</label>
+<textarea class="input" style="height:90px;padding:12px" id="motif" name="motif" maxlength="500" required th:text="${motif}"></textarea></div>
 <div class="form-actions"><a class="btn btn-subtle" th:href="@{/produits}">Voir les produits</a>
 <button class="btn btn-primary" th:text="${sortie} ? 'Enregistrer la sortie' : 'Enregistrer l’entrée'">Enregistrer</button></div>
 </form></div></main></div>

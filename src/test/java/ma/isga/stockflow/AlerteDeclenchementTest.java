@@ -12,6 +12,7 @@ import ma.isga.stockflow.service.ProduitService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * creation, a la modification du seuil, ou exister en base avant que le
  * module d'alertes ne soit en service.</p>
  */
+@Tag("integration")
 @SpringBootTest
 @Transactional
 class AlerteDeclenchementTest {

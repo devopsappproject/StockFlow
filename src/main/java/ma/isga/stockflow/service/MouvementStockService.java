@@ -31,6 +31,7 @@ public class MouvementStockService {
 
     private void enregistrer(Long produitId, int quantite, String motif, String utilisateur, boolean sortie) {
         if (quantite <= 0) throw new MetierException("La quantité doit être strictement positive.");
+        if (motif == null || motif.isBlank()) throw new MetierException("Le motif est obligatoire.");
         if (motif.length() > 500) throw new MetierException("Le motif est limité à 500 caractères.");
         var produit = produits.verrouiller(produitId)
                 .orElseThrow(() -> new MetierException("Produit introuvable."));

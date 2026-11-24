@@ -1,0 +1,84 @@
+name: Qualité Stock et Alertes
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths: &fichiers
+      - 'src/main/java/ma/isga/stockflow/**/MouvementStock*'
+      - 'src/main/java/ma/isga/stockflow/**/Historique*'
+      - 'src/main/java/ma/isga/stockflow/**/Alerte*'
+      - 'src/main/java/ma/isga/stockflow/**/ReconciliationAlertes*'
+      - 'src/main/java/ma/isga/stockflow/**/Produit*'
+      - 'src/main/java/ma/isga/stockflow/service/export/**'
+      - 'src/main/java/ma/isga/stockflow/config/**'
+      - 'src/main/resources/templates/stock/**'
+      - 'src/main/resources/templates/alertes/**'
+      - 'src/main/resources/templates/fragments/**'
+      - 'src/main/resources/application*'
+      - 'src/test/java/ma/isga/stockflow/MouvementStock*'
+      - 'src/test/java/ma/isga/stockflow/HistoriqueWebTest.java'
+      - 'src/test/java/ma/isga/stockflow/Alerte*'
+      - 'src/test/java/ma/isga/stockflow/ExportAlertesWebTest.java'
+      - 'src/test/resources/**'
+      - 'pom.xml'
+      - 'Dockerfile'
+      - '.github/workflows/qualite-stock-alertes.yml'
+  push:
+    branches: [main, develop]
+    paths: *fichiers
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-unitaires:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Règles de stock et de seuil sans base de données
+        run: mvn -B -ntp test -Dgroups=unitaire -Dtest=MouvementStockReglesTest,AlerteSeuilReglesTest -DfailIfNoTests=true
+      - name: Rapports unitaires
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stock-alertes-unitaires
+          path: target/surefire-reports/
+          if-no-files-found: error
+
+  tests-integration:
+    needs: tests-unitaires
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Scénarios Spring Boot, H2 et MockMvc
+        run: mvn -B -ntp verify -Dgroups=integration -Dtest=MouvementStockTest,HistoriqueWebTest,AlerteDeclenchementTest,ExportAlertesWebTest -DfailIfNoTests=true
+      - name: Rapports d'intégration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stock-alertes-integration
+          path: target/surefire-reports/
+          if-no-files-found: error
+
+  # Le job deploiement-recette sera repris du modèle TEST-00 une fois livré.
+  # Il doit utiliser la concurrence stockflow-recette-blitz (sans annulation),
+  # déployer uniquement après les deux jobs sur push main/develop, attendre
+  # la version construite puis vérifier /login (un 200 de l'ancienne version
+  # ne valide pas un déploiement). Aucun appel blitz.cloud n'est lancé ici.
