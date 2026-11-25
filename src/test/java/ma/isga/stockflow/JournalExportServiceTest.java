@@ -4,6 +4,7 @@ import ma.isga.stockflow.model.JournalExport;
 import ma.isga.stockflow.repository.JournalExportRepository;
 import ma.isga.stockflow.service.JournalExportService;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Tag("integration")
 @SpringBootTest
 @Transactional
 class JournalExportServiceTest {

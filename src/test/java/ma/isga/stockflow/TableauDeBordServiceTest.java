@@ -13,6 +13,7 @@ import ma.isga.stockflow.service.TableauDeBord;
 import ma.isga.stockflow.service.TableauDeBordService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Tableau de bord (SAD-28) : indicateurs, ruptures, produits vendus,
  * commandes recentes et statistiques de marge.
  */
+@Tag("integration")
 @SpringBootTest
 @Transactional
 class TableauDeBordServiceTest {

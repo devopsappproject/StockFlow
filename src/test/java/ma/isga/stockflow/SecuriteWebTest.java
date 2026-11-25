@@ -5,6 +5,7 @@ import ma.isga.stockflow.model.Role;
 import ma.isga.stockflow.repository.UtilisateurRepository;
 import ma.isga.stockflow.service.UtilisateurService;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -22,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Tests d'integration web : protection des pages et controle des roles
  * (US-02, US-03, US-05).
  */
+@Tag("integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

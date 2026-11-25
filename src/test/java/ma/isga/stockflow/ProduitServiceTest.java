@@ -11,6 +11,7 @@ import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.ProduitService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Tests des regles de consultation des produits : recherche (nom / reference /
  * fournisseur), pagination, tri et detection du seuil.
  */
+@Tag("integration")
 @SpringBootTest
 @Transactional
 class ProduitServiceTest {

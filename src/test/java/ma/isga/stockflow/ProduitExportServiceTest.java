@@ -7,6 +7,7 @@ import ma.isga.stockflow.repository.ProduitRepository;
 import ma.isga.stockflow.service.ProduitService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Tests de l'export CSV des produits (SAD-38) : structure du fichier,
  * echappement, securite et reutilisation des filtres de la liste.
  */
+@Tag("integration")
 @SpringBootTest
 @Transactional
 class ProduitExportServiceTest {
