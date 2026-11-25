@@ -8,6 +8,7 @@ import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -39,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Tests web de la fiche detaillee d'un produit (US-10 / SAD-10) :
  * rendu des informations, seuil, mouvements, etats vides et acces.
  */
+@Tag("integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

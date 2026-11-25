@@ -4,7 +4,10 @@ import ma.isga.stockflow.service.export.ColonneCsv;
 import ma.isga.stockflow.service.export.ExportCsvService;
 import ma.isga.stockflow.service.export.FormatCsv;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
@@ -27,9 +30,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Tests du service generique d'export CSV (SAD-37 / TECH-08).
  * Chaque test correspond a un critere d'acceptation du ticket.
  */
+@Tag("integration")
+@SpringBootTest
 class ExportCsvServiceTest {
 
-    private final ExportCsvService service = new ExportCsvService();
+    @Autowired private ExportCsvService service;
 
     /** Entite minimale, pour ne dependre d'aucun modele metier. */
     private record Ligne(String nom, BigDecimal prix, int quantite) {}

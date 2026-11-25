@@ -10,15 +10,21 @@ import ma.isga.stockflow.repository.MouvementStockRepository;
 import ma.isga.stockflow.repository.ProduitRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -27,11 +33,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+@Tag("integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -516,6 +524,87 @@ class CommandeWebTest {
 
         assertThat(commandeRechargee(commande.getId()).getStatut()).isEqualTo(StatutCommande.VALIDEE);
         assertThat(mouvementsStock.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("US-20 : la liste applique les filtres de statut, fournisseur et dates")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void filtrageDeLaListe() throws Exception {
+        commande(StatutCommande.EN_ATTENTE);
+        Commande validee = commande(StatutCommande.VALIDEE);
+
+        MvcResult resultat = mvc.perform(get("/commandes")
+                        .param("statut", "VALIDEE")
+                        .param("fournisseurId", atlasId.toString())
+                        .param("debut", LocalDate.now().toString())
+                        .param("fin", LocalDate.now().toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("commandes/liste"))
+                .andReturn();
+
+        @SuppressWarnings("unchecked")
+        List<Commande> visibles = (List<Commande>) resultat.getModelAndView().getModel().get("commandes");
+        assertThat(visibles).extracting(Commande::getId).containsExactly(validee.getId());
+    }
+
+    @Test
+    @DisplayName("L'export des commandes porte le BOM, les en-tetes et aucun secret")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void exportDesCommandes() throws Exception {
+        commandeEnAttente();
+
+        MvcResult resultat = mvc.perform(get("/commandes/export.csv"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        org.hamcrest.Matchers.matchesPattern(
+                                "attachment; filename=\"stockflow_commandes_\\d{8}_\\d{4}\\.csv\"")))
+                .andReturn();
+
+        byte[] octets = resultat.getResponse().getContentAsByteArray();
+        assertThat(octets[0]).isEqualTo((byte) 0xEF);
+        assertThat(octets[1]).isEqualTo((byte) 0xBB);
+        assertThat(octets[2]).isEqualTo((byte) 0xBF);
+        String csv = new String(octets, StandardCharsets.UTF_8);
+        assertThat(csv).contains("Numéro;Date;Fournisseur;Statut;Nombre de lignes;Montant total;Créée par");
+        assertThat(csv).contains("CMD-TEST-");
+        assertThat(csv.toLowerCase()).doesNotContain("password").doesNotContain("mot de passe");
+        assertThat(csv).doesNotContain("$2a$").doesNotContain("$2b$").doesNotContain("$2y$");
+    }
+
+    @Test
+    @DisplayName("L'export du detail d'une commande resume ses lignes sans donnees d'authentification")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void exportDuDetail() throws Exception {
+        Commande commande = commandeEnAttente();
+
+        MvcResult resultat = mvc.perform(get("/commandes/{id}/export.csv", commande.getId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8"))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        org.hamcrest.Matchers.matchesPattern(
+                                "attachment; filename=\"stockflow_commande_[^\"]+\\.csv\"")))
+                .andReturn();
+
+        byte[] octets = resultat.getResponse().getContentAsByteArray();
+        assertThat(octets[0]).isEqualTo((byte) 0xEF);
+        assertThat(octets[1]).isEqualTo((byte) 0xBB);
+        assertThat(octets[2]).isEqualTo((byte) 0xBF);
+        String csv = new String(octets, StandardCharsets.UTF_8);
+        assertThat(csv).contains("Référence produit;Nom;Quantité commandée;Prix unitaire;Sous-total");
+        assertThat(csv).contains("REF-001;Clavier mecanique;1;349,90;349,90");
+        assertThat(csv.toLowerCase()).doesNotContain("password").doesNotContain("mot de passe");
+    }
+
+    @Test
+    @DisplayName("Un visiteur anonyme ne peut ni consulter le detail ni exporter les commandes")
+    void exportsEtDetailAnonymesRediriges() throws Exception {
+        Commande commande = commandeEnAttente();
+
+        mvc.perform(get("/commandes/{id}", commande.getId())).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/commandes/export.csv")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/commandes/{id}/export.csv", commande.getId()))
+                .andExpect(status().is3xxRedirection());
     }
 
     private Commande commandeRechargee(Long id) {

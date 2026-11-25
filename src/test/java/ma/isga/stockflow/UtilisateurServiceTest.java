@@ -8,6 +8,7 @@ import ma.isga.stockflow.service.MetierException;
 import ma.isga.stockflow.service.UtilisateurService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Tests des regles metier d'authentification (US-01, US-02, US-04).
  */
+@Tag("integration")
 @SpringBootTest
 @Transactional
 class UtilisateurServiceTest {

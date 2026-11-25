@@ -2,9 +2,11 @@ package ma.isga.stockflow.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
+@Tag("unitaire")
 class BlitzDatabaseEnvironmentPostProcessorTest {
 
     private final BlitzDatabaseEnvironmentPostProcessor processor = new BlitzDatabaseEnvironmentPostProcessor();
