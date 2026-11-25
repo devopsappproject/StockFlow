@@ -1,11 +1,9 @@
-name: Qualite Commandes Pilotage Exports
+name: Qualité Commandes, Pilotage et Exports
 
 on:
   pull_request:
-    branches:
-      - main
-      - develop
-    paths:
+    branches: [main, develop]
+    paths: &fichiers
       - '**/*Commande*'
       - '**/*commande*'
       - '**/*Tableau*'
@@ -21,178 +19,63 @@ on:
       - 'src/main/java/ma/isga/stockflow/controller/JournalExportController.java'
       - 'src/main/resources/templates/commandes/**'
       - 'src/main/resources/templates/administration/exports.html'
+      - 'src/test/java/ma/isga/stockflow/Commande*'
+      - 'src/test/java/ma/isga/stockflow/TableauDeBordServiceTest.java'
+      - 'src/test/java/ma/isga/stockflow/Export*'
+      - 'src/test/java/ma/isga/stockflow/JournalExport*'
+      - 'src/test/resources/**'
       - '.github/workflows/qualite-commandes-pilotage.yml'
       - 'pom.xml'
   push:
-    branches:
-      - main
-      - develop
-    paths:
-      - '**/*Commande*'
-      - '**/*commande*'
-      - '**/*Tableau*'
-      - '**/*tableau*'
-      - '**/*Dashboard*'
-      - '**/*dashboard*'
-      - '**/*Export*'
-      - '**/*export*'
-      - '**/*Journal*'
-      - '**/*journal*'
-      - 'src/main/java/ma/isga/stockflow/service/export/**'
-      - 'src/main/java/ma/isga/stockflow/controller/DashboardController.java'
-      - 'src/main/java/ma/isga/stockflow/controller/JournalExportController.java'
-      - 'src/main/resources/templates/commandes/**'
-      - 'src/main/resources/templates/administration/exports.html'
-      - '.github/workflows/qualite-commandes-pilotage.yml'
-      - 'pom.xml'
+    branches: [main, develop]
+    paths: *fichiers
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: stockflow-recette-blitz
-  cancel-in-progress: false
-
 jobs:
   tests-unitaires:
-    name: Tests unitaires
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Java 21 et cache Maven
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-
-      - name: Tests unitaires
-        run: mvn -B -ntp test -Dgroups=unitaire
-
-      - name: Archiver les rapports Surefire
+      - name: Règles de calcul sans base de données
+        run: mvn -B -ntp test -Dgroups=unitaire -DfailIfNoTests=true
+      - name: Rapports unitaires
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: surefire-reports-unitaires
+          name: commandes-pilotage-unitaires
           path: target/surefire-reports/
           if-no-files-found: error
 
   tests-integration:
-    name: Tests d'integration
+    needs: tests-unitaires
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Java 21 et cache Maven
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-
-      - name: Tests d'integration
-        run: mvn -B -ntp verify -Dgroups=integration
-
-      - name: Archiver les rapports Surefire
+      - name: Scénarios Spring Boot, H2 et MockMvc
+        run: mvn -B -ntp verify -Dgroups=integration -DfailIfNoTests=true
+      - name: Rapports d'intégration
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: surefire-reports-integration
+          name: commandes-pilotage-integration
           path: target/surefire-reports/
           if-no-files-found: error
-
-  deploiement-recette:
-    name: Deploiement recette blitz.cloud
-    needs:
-      - tests-unitaires
-      - tests-integration
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') &&
-      needs.tests-unitaires.result == 'success' &&
-      needs.tests-integration.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      BLITZ_API_KEY: ${{ secrets.BLITZ_API_KEY }}
-      BLITZ_APP_NAME: ${{ secrets.BLITZ_APP_NAME }}
-      STOCKFLOW_JDBC_URL: ${{ secrets.STOCKFLOW_JDBC_URL }}
-      STOCKFLOW_DB_USERNAME: ${{ secrets.STOCKFLOW_DB_USERNAME }}
-      STOCKFLOW_DB_PASSWORD: ${{ secrets.STOCKFLOW_DB_PASSWORD }}
-    steps:
-      - name: Verifier les secrets et le Dockerfile
-        run: |
-          set -euo pipefail
-          for secret in BLITZ_API_KEY BLITZ_APP_NAME STOCKFLOW_JDBC_URL STOCKFLOW_DB_USERNAME STOCKFLOW_DB_PASSWORD; do
-            if [ -z "${!secret:-}" ]; then
-              echo "::error::Secret manquant : $secret"
-              exit 1
-            fi
-          done
-          grep -q '^EXPOSE ' Dockerfile
-          grep -q '^USER ' Dockerfile
-          grep -q -- '-Xmx256m' Dockerfile
-
-      - name: Installer le CLI blitz.cloud
-        run: |
-          set -euo pipefail
-          curl -fsSL https://blitz.cloud/cli/blitz.js -o "$RUNNER_TEMP/blitz.js"
-          chmod +x "$RUNNER_TEMP/blitz.js"
-          "$RUNNER_TEMP/blitz.js" apps --json > /dev/null
-
-      - name: Declencher la reconstruction de l'application
-        id: deploiement
-        run: |
-          set -euo pipefail
-          "$RUNNER_TEMP/blitz.js" rebuild "$BLITZ_APP_NAME" --json | tee "$RUNNER_TEMP/blitz-rebuild.json"
-
-      - name: Controle de sante sur /login et resolution de l'URL publique
-        id: sante
-        run: |
-          set -uo pipefail
-          extraire_url() {
-            local contenu="$1"
-            if printf '%s' "$contenu" | jq -e . > /dev/null 2>&1; then
-              printf '%s' "$contenu" | jq -r '.. | strings | select(test("^https://[A-Za-z0-9.-]+(blitz[.]cloud|prod[.]page)(/|$)"))' | head -n 1
-            else
-              printf '%s' "$contenu" | grep -oE 'https://[A-Za-z0-9.-]+(\.blitz\.cloud|\.prod\.page)(/[^"[:space:]]*)?' | head -n 1
-            fi
-          }
-          url=$(extraire_url "$(cat "$RUNNER_TEMP/blitz-rebuild.json")")
-          if [ -z "$url" ] || [ "$url" = "null" ]; then
-            url=$(extraire_url "$("$RUNNER_TEMP/blitz.js" app "$BLITZ_APP_NAME" --json)")
-          fi
-          if [ -z "$url" ] || [ "$url" = "null" ]; then
-            url="https://${BLITZ_APP_NAME}.blitz.cloud"
-          fi
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          for tentative in $(seq 1 20); do
-            code=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 15 "$url/login" || true)
-            if [ "$code" = "200" ]; then
-              echo "ok=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "Tentative ${tentative}/20 : HTTP ${code:-000}"
-            sleep 5
-          done
-          echo "::error::/login ne repond pas 200. Restaurer la version precedente dans l'onglet Activite de blitz.cloud."
-          exit 1
-
-      - name: Resume du run
-        if: always()
-        run: |
-          {
-            echo '### Recette blitz.cloud'
-            echo "- Commit : \`${GITHUB_SHA::7}\`"
-            echo "- URL publique : ${URL:-non determinee}"
-            echo '- Declenchement : reconstruction via l API blitz.cloud, apres succes des tests.'
-          } >> "$GITHUB_STEP_SUMMARY"
-        env:
-          URL: ${{ steps.sante.outputs.url }}
