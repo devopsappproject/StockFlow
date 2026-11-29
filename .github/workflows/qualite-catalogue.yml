@@ -140,6 +140,18 @@ jobs:
           chmod +x "$RUNNER_TEMP/blitz.js"
           "$RUNNER_TEMP/blitz.js" --version
 
+      - name: Injection des accès à la base managée dans l'application
+        # L'application lit SPRING_DATASOURCE_* (voir application.properties).
+        # Les secrets GitHub ne sont jamais ecrits dans le depot : ils sont
+        # pousses dans la configuration de l'app blitz.cloud avant le rebuild.
+        run: |
+          set -euo pipefail
+          "${RUNNER_TEMP}/blitz.js" env set "$BLITZ_APP_NAME" \
+            "SPRING_DATASOURCE_URL=$STOCKFLOW_JDBC_URL" \
+            "SPRING_DATASOURCE_USERNAME=$STOCKFLOW_DB_USERNAME" \
+            "SPRING_DATASOURCE_PASSWORD=$STOCKFLOW_DB_PASSWORD" \
+            > "$RUNNER_TEMP/env-base.log"
+
       - name: Mémorisation de la version actuellement en recette
         id: version_precedente
         run: |
