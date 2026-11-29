@@ -1,0 +1,92 @@
+name: Qualité Authentification et Utilisateurs
+
+# Lot Authentification et Utilisateurs (SAD-57 / TEST-03).
+#
+# Deux jobs, comme les pipelines des autres lots : les regles metier d'abord,
+# sans contexte Spring, puis les parcours web sur H2 et MockMvc. Les tests
+# unitaires passent en premier parce qu'ils rendent leur verdict en quelques
+# secondes : inutile de demarrer un contexte Spring si la politique de mot de
+# passe est deja cassee.
+#
+# Aucun job de deploiement : la PR #41 a retire le deploiement Blitz de la
+# pipeline le 25/11, et les workflows voisins n'en ont plus. Voir SAD-57.
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths: &fichiers
+      - '**/*Utilisateur*'
+      - '**/*utilisateur*'
+      - '**/*Securit*'
+      - '**/*securit*'
+      - '**/*Auth*'
+      - '**/*auth*'
+      - '**/*MotDePasse*'
+      - '**/*motdepasse*'
+      - '**/*Politique*'
+      - 'src/main/java/ma/isga/stockflow/config/SecurityConfig.java'
+      - 'src/main/java/ma/isga/stockflow/config/FiltreChangementMotDePasse.java'
+      - 'src/main/java/ma/isga/stockflow/config/InitialisationDonnees.java'
+      - 'src/main/java/ma/isga/stockflow/model/Role.java'
+      - 'src/main/java/ma/isga/stockflow/model/Utilisateur.java'
+      - 'src/main/resources/templates/auth/**'
+      - 'src/main/resources/templates/utilisateurs/**'
+      - 'src/test/java/ma/isga/stockflow/Politique*'
+      - 'src/test/java/ma/isga/stockflow/Securite*'
+      - 'src/test/java/ma/isga/stockflow/Utilisateur*'
+      - 'src/test/resources/**'
+      - '.github/workflows/qualite-authentification.yml'
+      - 'pom.xml'
+  push:
+    branches: [main, develop]
+    paths: *fichiers
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-unitaires:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Règles de mot de passe et de verrouillage sans base de données
+        run: mvn -B -ntp test -Dgroups=unitaire -DfailIfNoTests=true
+      - name: Rapports unitaires
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authentification-unitaires
+          path: target/surefire-reports/
+          if-no-files-found: error
+
+  tests-integration:
+    needs: tests-unitaires
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Scénarios Spring Boot, H2 et MockMvc
+        run: mvn -B -ntp verify -Dgroups=integration -DfailIfNoTests=true
+      - name: Rapports d'intégration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authentification-integration
+          path: target/surefire-reports/
+          if-no-files-found: error
