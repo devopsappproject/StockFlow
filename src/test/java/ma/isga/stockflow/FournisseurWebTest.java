@@ -32,7 +32,11 @@ class FournisseurWebTest {
    .andExpect(model().attribute("fournisseurs", org.hamcrest.Matchers.contains(atlas)))
    .andExpect(content().string(org.hamcrest.Matchers.containsString("/fournisseurs/nouveau")));
   mvc.perform(get("/fournisseurs/" + atlas.getId())).andExpect(status().isOk())
-   .andExpect(model().attribute("fournisseur", atlas));
+   .andExpect(view().name("fournisseurs/detail"))
+   .andExpect(model().attribute("fournisseur", atlas))
+   .andExpect(model().attributeExists("produits", "commandes"))
+   .andExpect(content().string(org.hamcrest.Matchers.containsString("Atlas")))
+   .andExpect(content().string(org.hamcrest.Matchers.containsString("atlas@example.com")));
  }
 
  @Test @WithMockUser(roles="GESTIONNAIRE") void creation() throws Exception {
@@ -45,6 +49,17 @@ class FournisseurWebTest {
   mvc.perform(post("/fournisseurs").with(csrf()).param("nom"," ").param("email","invalid").param("telephone","abc"))
    .andExpect(status().isOk()).andExpect(model().attributeHasFieldErrors("fournisseur","nom","email","telephone"));
   assertThat(repository.count()).isZero();
+ }
+ @Test @WithMockUser(roles="GESTIONNAIRE") void nomDupliqueRefuse() throws Exception {
+  var atlas = new ma.isga.stockflow.model.Fournisseur();
+  atlas.setNom("Atlas");
+  atlas.setEmail("atlas@example.com");
+  repository.save(atlas);
+  mvc.perform(post("/fournisseurs").with(csrf()).param("nom"," atlas ").param("email","autre@atlas.ma"))
+   .andExpect(status().isOk())
+   .andExpect(view().name("fournisseurs/formulaire"))
+   .andExpect(model().attribute("messageErreur", org.hamcrest.Matchers.containsString("existe deja")));
+  assertThat(repository.count()).isEqualTo(1);
  }
  @Test @WithMockUser(roles="GESTIONNAIRE") void csrfRequired() throws Exception {
   mvc.perform(post("/fournisseurs").param("nom","ACME").param("email","a@acme.ma")).andExpect(redirectedUrl("/login?expiree"));

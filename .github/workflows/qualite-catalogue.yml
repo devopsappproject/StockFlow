@@ -1,0 +1,94 @@
+name: Qualité Catalogue Produits et Fournisseurs
+
+# Comme les autres pipelines qualité : règles métier sans base puis scénarios
+# Spring Boot, H2 et MockMvc. Aucun job de déploiement, conformément à la PR #41.
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths: &catalogue
+      - '**/*Produit*'
+      - '**/*produit*'
+      - '**/*Fournisseur*'
+      - '**/*fournisseur*'
+      - '**/*Export*'
+      - '**/*export*'
+      - 'src/main/java/ma/isga/stockflow/model/Produit.java'
+      - 'src/main/java/ma/isga/stockflow/model/Fournisseur.java'
+      - 'src/main/java/ma/isga/stockflow/dto/ProduitForm.java'
+      - 'src/main/java/ma/isga/stockflow/repository/ProduitRepository.java'
+      - 'src/main/java/ma/isga/stockflow/repository/FournisseurRepository.java'
+      - 'src/main/java/ma/isga/stockflow/service/ProduitService.java'
+      - 'src/main/java/ma/isga/stockflow/service/FournisseurService.java'
+      - 'src/main/java/ma/isga/stockflow/service/export/**'
+      - 'src/main/java/ma/isga/stockflow/controller/ProduitController.java'
+      - 'src/main/java/ma/isga/stockflow/controller/FournisseurController.java'
+      - 'src/main/java/ma/isga/stockflow/controller/FournisseurCsvController.java'
+      - 'src/main/resources/application.properties'
+      - 'src/main/resources/templates/produits/**'
+      - 'src/main/resources/templates/fournisseurs/**'
+      - 'src/test/java/ma/isga/stockflow/Produit*'
+      - 'src/test/java/ma/isga/stockflow/Fournisseur*'
+      - 'src/test/resources/**'
+      - '.github/workflows/qualite-catalogue.yml'
+      - 'pom.xml'
+      - 'Dockerfile'
+  push:
+    branches: [main, develop]
+    paths: *catalogue
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-unitaires:
+    name: Tests unitaires (sans base)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Java 21 et cache Maven
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Règles produit et fournisseur
+        run: mvn -B -ntp test -Dgroups=unitaire -DfailIfNoTests=true
+      - name: Archiver les rapports Surefire
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalogue-rapports-unitaires
+          path: target/surefire-reports/
+          if-no-files-found: error
+
+  tests-integration:
+    name: Tests d'intégration (H2 + MockMvc)
+    needs: tests-unitaires
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Java 21 et cache Maven
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Scénarios catalogue avec H2 et MockMvc
+        run: mvn -B -ntp verify -Dgroups=integration -DfailIfNoTests=true
+      - name: Archiver les rapports Surefire
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalogue-rapports-integration
+          path: target/surefire-reports/
+          if-no-files-found: error

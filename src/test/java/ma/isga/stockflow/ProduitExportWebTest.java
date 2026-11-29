@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -66,6 +67,11 @@ class ProduitExportWebTest {
                 new BigDecimal("49.00"), 1, 10, enregistre);
         ancien.setArchive(true);
         produits.save(ancien);
+
+        produits.save(new Produit("REF-004", "Écran accentué",
+                new BigDecimal("299.00"), 2, 10, enregistre));
+        produits.save(new Produit("REF-005", "=SUM(1)",
+                new BigDecimal("10.00"), 1, 10, enregistre));
     }
 
     @Test
@@ -84,8 +90,7 @@ class ProduitExportWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/csv"))
                 .andExpect(header().string("Content-Disposition",
-                        containsString("attachment; filename=\"produits-")))
-                .andExpect(header().string("Content-Disposition", containsString(".csv\"")))
+                        matchesPattern("attachment; filename=\"produits-\\d{8}\\.csv\"")))
                 .andExpect(content().string(containsString("\uFEFF" + EN_TETE_CSV)))
                 .andExpect(content().string(containsString("REF-001;Clavier mecanique")))
                 .andExpect(content().string(not(containsString("REF-003"))));
@@ -130,6 +135,20 @@ class ProduitExportWebTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(csv.indexOf("REF-001")).isLessThan(csv.indexOf("REF-002"));
+    }
+
+    @Test
+    @DisplayName("Les accents sont conserves et aucune valeur ne devient une formule Excel")
+    @WithMockUser(roles = "GESTIONNAIRE")
+    void accentsEtAbsenceDeFormule() throws Exception {
+        String csv = mvc.perform(get(CHEMIN_EXPORT))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("REF-004;Écran accentué;")))
+                .andExpect(content().string(containsString("REF-005;'=SUM(1)")))
+                .andExpect(content().string(not(containsString(";=SUM(1)"))))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(csv).contains("\r\n").contains(";");
     }
 
     @Test
