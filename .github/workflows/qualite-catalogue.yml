@@ -1,9 +1,8 @@
 name: Qualité Catalogue Produits et Fournisseurs
 
-# Seul le job deploiement-recette appelle blitz.cloud, apres le succes des tests.
-# Le build declenche par la plateforme (blitz-cloud.yml) est supprime : la
-# configuration de l'application doit etre en mode "rebuild manuel" (TEST-00)
-# pour qu'aucune poussée ne mette une version en ligne avant les tests.
+# Comme les autres pipelines qualité : règles métier sans base puis scénarios
+# Spring Boot, H2 et MockMvc. Aucun job de déploiement, conformément à la PR #41.
+
 on:
   pull_request:
     branches: [main, develop]
@@ -42,10 +41,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: stockflow-recette-blitz
-  cancel-in-progress: false
-
 jobs:
   tests-unitaires:
     name: Tests unitaires (sans base)
@@ -63,7 +58,7 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Règles produit et fournisseur
-        run: mvn -B -ntp test -Dgroups=unitaire
+        run: mvn -B -ntp test -Dgroups=unitaire -DfailIfNoTests=true
       - name: Archiver les rapports Surefire
         if: always()
         uses: actions/upload-artifact@v4
@@ -89,7 +84,7 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Scénarios catalogue avec H2 et MockMvc
-        run: mvn -B -ntp verify -Dgroups=integration
+        run: mvn -B -ntp verify -Dgroups=integration -DfailIfNoTests=true
       - name: Archiver les rapports Surefire
         if: always()
         uses: actions/upload-artifact@v4
@@ -97,182 +92,3 @@ jobs:
           name: catalogue-rapports-integration
           path: target/surefire-reports/
           if-no-files-found: error
-
-  deploiement-recette:
-    name: Déploiement recette blitz.cloud
-    needs:
-      - tests-unitaires
-      - tests-integration
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') &&
-      needs.tests-unitaires.result == 'success' &&
-      needs.tests-integration.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      BLITZ_API_KEY: ${{ secrets.BLITZ_API_KEY }}
-      BLITZ_APP_NAME: ${{ secrets.BLITZ_APP_NAME }}
-      STOCKFLOW_JDBC_URL: ${{ secrets.STOCKFLOW_JDBC_URL }}
-      STOCKFLOW_DB_USERNAME: ${{ secrets.STOCKFLOW_DB_USERNAME }}
-      STOCKFLOW_DB_PASSWORD: ${{ secrets.STOCKFLOW_DB_PASSWORD }}
-    steps:
-      - name: Vérification des secrets et du Dockerfile
-        run: |
-          set -euo pipefail
-          for secret in BLITZ_API_KEY BLITZ_APP_NAME STOCKFLOW_JDBC_URL STOCKFLOW_DB_USERNAME STOCKFLOW_DB_PASSWORD; do
-            if [ -z "${!secret:-}" ]; then
-              echo "::error::Secret GitHub manquant : $secret"
-              exit 1
-            fi
-          done
-          echo "::add-mask::$STOCKFLOW_JDBC_URL"
-          echo "::add-mask::$STOCKFLOW_DB_USERNAME"
-          echo "::add-mask::$STOCKFLOW_DB_PASSWORD"
-          grep -q '^EXPOSE ' Dockerfile
-          grep -q '^USER ' Dockerfile
-          grep -q -- '-Xmx256m' Dockerfile
-
-      - name: Installation du client blitz.cloud
-        run: |
-          set -euo pipefail
-          curl -fsSL https://blitz.cloud/cli/blitz.js -o "$RUNNER_TEMP/blitz.js"
-          chmod +x "$RUNNER_TEMP/blitz.js"
-          "$RUNNER_TEMP/blitz.js" --version
-
-      - name: Injection des accès à la base managée dans l'application
-        # L'application lit SPRING_DATASOURCE_* (voir application.properties).
-        # Les secrets GitHub ne sont jamais ecrits dans le depot : ils sont
-        # pousses dans la configuration de l'app blitz.cloud avant le rebuild.
-        run: |
-          set -euo pipefail
-          "${RUNNER_TEMP}/blitz.js" env set "$BLITZ_APP_NAME" \
-            "SPRING_DATASOURCE_URL=$STOCKFLOW_JDBC_URL" \
-            "SPRING_DATASOURCE_USERNAME=$STOCKFLOW_DB_USERNAME" \
-            "SPRING_DATASOURCE_PASSWORD=$STOCKFLOW_DB_PASSWORD" \
-            > "$RUNNER_TEMP/env-base.log"
-
-      - name: Mémorisation de la version actuellement en recette
-        id: version_precedente
-        run: |
-          set -euo pipefail
-          "$RUNNER_TEMP/blitz.js" call apps_versions \
-            "$(jq -nc --arg app "$BLITZ_APP_NAME" '{app: $app, limit: 5}')" --json \
-            > "$RUNNER_TEMP/versions-avant.json"
-          jq -r '.. | objects | .id? // empty' "$RUNNER_TEMP/versions-avant.json" \
-            | sort -u > "$RUNNER_TEMP/ids-avant.txt"
-          version=$(jq -r '[.. | objects | select(.canRestore == true) | (.id // .versionId // empty)]
-            | map(select(. != "")) | first // ""' "$RUNNER_TEMP/versions-avant.json")
-          if [ -z "$version" ]; then
-            echo "::warning::Aucune version restaurable trouvée : la restauration sera manuelle si besoin."
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Déclenchement de la nouvelle version via l'API blitz.cloud
-        id: deploiement
-        run: |
-          set -euo pipefail
-          "$RUNNER_TEMP/blitz.js" rebuild "$BLITZ_APP_NAME" --json \
-            | tee "$RUNNER_TEMP/blitz-rebuild.json"
-
-      - name: Attente de la mise en ligne de la nouvelle version
-        id: nouvelle_version
-        run: |
-          set -uo pipefail
-          nouvelle=""
-          for tentative in $(seq 1 20); do
-            "$RUNNER_TEMP/blitz.js" call apps_versions \
-              "$(jq -nc --arg app "$BLITZ_APP_NAME" '{app: $app, limit: 5}')" --json \
-              > "$RUNNER_TEMP/versions-apres.json" || true
-            nouvelle=$(jq -r --rawfile avant "$RUNNER_TEMP/ids-avant.txt" '
-              [.. | objects | select((.wasLive == true) or (.liveAt != null)) | (.id // .versionId // empty)]
-              | map(select(. != ""))
-              | map(. as $id | select(($avant | split("\n") | index($id)) == null))
-              | first // ""' "$RUNNER_TEMP/versions-apres.json" 2>/dev/null || true)
-            if [ -n "$nouvelle" ]; then
-              break
-            fi
-            echo "Tentative ${tentative}/20 : la nouvelle version n'est pas encore en ligne."
-            sleep 30
-          done
-          if [ -z "$nouvelle" ]; then
-            echo "::error::La reconstruction a été lancée mais aucune nouvelle version n'est devenue en ligne."
-            exit 1
-          fi
-          echo "version=$nouvelle" >> "$GITHUB_OUTPUT"
-
-      - name: Contrôle de santé sur /login et résolution de l'URL publique
-        id: sante
-        run: |
-          set -uo pipefail
-          extraire_url() {
-            local contenu="$1"
-            if printf '%s' "$contenu" | jq -e . > /dev/null 2>&1; then
-              printf '%s' "$contenu" \
-                | jq -r '.. | strings | select(test("^https://[A-Za-z0-9.-]+(blitz[.]cloud|prod[.]page)(/|$)"))' \
-                | head -n 1
-            else
-              printf '%s' "$contenu" \
-                | grep -oE 'https://[A-Za-z0-9.-]+(\.blitz\.cloud|\.prod\.page)(/[^"[:space:]]*)?' \
-                | head -n 1
-            fi
-          }
-          url=$(extraire_url "$(cat "$RUNNER_TEMP/blitz-rebuild.json")")
-          if [ -z "$url" ] || [ "$url" = "null" ]; then
-            url=$(extraire_url "$("$RUNNER_TEMP/blitz.js" app "$BLITZ_APP_NAME" --json)")
-          fi
-          if [ -z "$url" ] || [ "$url" = "null" ]; then
-            url="https://${BLITZ_APP_NAME}.blitz.cloud"
-          fi
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          ok=false
-          # L'application peut sortir de veille en environ une minute.
-          for tentative in $(seq 1 20); do
-            code=$(curl -sS -L -o /dev/null -w '%{http_code}' --max-time 15 "$url/login" || true)
-            if [ "$code" = "200" ]; then
-              ok=true
-              break
-            fi
-            echo "Tentative ${tentative}/20 : HTTP ${code:-000}"
-            sleep 5
-          done
-          echo "ok=$ok" >> "$GITHUB_OUTPUT"
-          if [ "$ok" != "true" ]; then
-            echo "::error::/login ne répond pas 200 après la nouvelle version."
-            exit 1
-          fi
-
-      - name: Restauration automatique de la version précédente
-        id: rollback
-        if: >-
-          failure() &&
-          steps.deploiement.outcome == 'success' &&
-          steps.version_precedente.outputs.version != '' &&
-          steps.sante.outputs.ok != 'true'
-        env:
-          VERSION: ${{ steps.version_precedente.outputs.version }}
-        run: |
-          set -uo pipefail
-          "$RUNNER_TEMP/blitz.js" call apps_rollback \
-            "$(jq -nc --arg app "$BLITZ_APP_NAME" --arg version "$VERSION" \
-              '{app: $app, version: $version, confirm: true}')" --json \
-            | tee "$RUNNER_TEMP/blitz-rollback.json"
-          echo "restaure=true" >> "$GITHUB_OUTPUT"
-
-      - name: Résumé du run
-        if: always()
-        env:
-          URL: ${{ steps.sante.outputs.url }}
-          SANTE: ${{ steps.sante.outputs.ok }}
-          RESTAURE: ${{ steps.rollback.outputs.restaure }}
-        run: |
-          {
-            echo '### Recette blitz.cloud — catalogue'
-            echo "- Commit : \`${GITHUB_SHA::7}\`"
-            echo "- URL publique : ${URL:-non déterminée}"
-            echo "- Contrôle /login : ${SANTE:-non exécuté}"
-            echo "- Restauration automatique : ${RESTAURE:-non nécessaire}"
-            if [ "${SANTE:-}" = "false" ] && [ "${RESTAURE:-}" != "true" ]; then
-              echo '- **Action requise** : restaurer la version précédente dans l’onglet Activité de blitz.cloud.'
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
