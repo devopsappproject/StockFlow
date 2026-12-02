@@ -28,3 +28,6 @@ logs/
 # OS
 Thumbs.db
 .DS_Store
+
+#docs
+docs/sprint3/**/preuves/
