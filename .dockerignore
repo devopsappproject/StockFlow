@@ -10,3 +10,7 @@ assets/
 !README.md
 .env
 kubernetes/
+devops/
+docs/
+scripts/
+sonar-project.properties

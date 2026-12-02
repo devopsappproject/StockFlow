@@ -35,6 +35,8 @@ public class SecurityConfig {
 
         http
             .authorizeHttpRequests(auth -> auth
+                // Observabilite : endpoints techniques accessibles sans authentification.
+                .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                 .requestMatchers("/login", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                 // US-05 : la gestion des comptes est reservee aux administrateurs.
                 .requestMatchers("/utilisateurs/**").hasRole("ADMINISTRATEUR")
