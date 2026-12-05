@@ -49,6 +49,8 @@ StockFlow/
 ├── compose.yaml            application + PostgreSQL + volume persistant
 ├── .env.example            modele de configuration (le .env n'est jamais versionne)
 ├── pom.xml
+├── kubernetes/             manifestes Kubernetes (namespace, PostgreSQL, application, service, HPA)
+├── scripts/                tests de charge (PowerShell et Bash)
 ├── assets/                 backlog Jira, diagramme de classes, cas d'utilisation
 └── src/
     ├── main/
@@ -92,6 +94,172 @@ mvn test
 ```
 
 Les tests utilisent une base H2 en memoire : aucun service externe n'est requis.
+
+### Kubernetes (Minikube)
+
+Prerequis : Docker Desktop demarre, `minikube` et `kubectl` dans le PATH.
+Minikube utilise le driver Docker : le noeud Kubernetes tourne dans un conteneur Docker.
+
+> Le HPA demarre a **1 replica** et monte jusqu'a **3 maximum** pour menager un
+> poste de developpement. Minikube peut tourner avec **2 CPU et 3 Go**. En dessous
+> de 2 CPU / 3 Go, les JVM et PostgreSQL saturent et les probes peuvent echouer
+> pendant le demarrage.
+
+#### 1. Demarrer le cluster
+
+```powershell
+minikube start --driver=docker --container-runtime=containerd --cpus=2 --memory=3072
+minikube addons enable metrics-server
+kubectl get nodes
+kubectl top nodes
+```
+
+Si un cluster existe deja avec d'autres ressources, minikube ne permet pas de les
+modifier : il faut le recreer.
+
+```powershell
+minikube delete
+minikube start --driver=docker --container-runtime=containerd --cpus=2 --memory=3072
+```
+
+#### 2. Construire l'image dans minikube
+
+L'image doit etre construite dans le daemon de minikube pour que le cluster puisse
+la trouver sans registre externe (`imagePullPolicy: IfNotPresent`).
+
+```powershell
+minikube image build -t stockflow:1.0.0 .
+minikube image ls | Select-String stockflow
+```
+
+#### 3. Deployer l'application
+
+```powershell
+kubectl apply -k kubernetes/
+kubectl -n stockflow rollout status deploy/stockflow-postgres --timeout=180s
+kubectl -n stockflow rollout status deploy/stockflow --timeout=420s
+kubectl -n stockflow get pods,svc,hpa -o wide
+kubectl -n stockflow top pods
+kubectl -n stockflow get hpa stockflow
+```
+
+Le HPA peut afficher `cpu: <unknown>` pendant deux a quatre minutes, le temps que
+metrics-server collecte les premieres metriques. Il doit ensuite afficher une
+valeur du type `cpu: 40%/60%`.
+
+Configuration utilisee par le HPA :
+
+- request CPU : `500m`, limite CPU : `1000m`
+- cible : `60 %` de la request, soit environ `300m` par pod
+- replicas : `1` minimum, `3` maximum
+- au repos, l'application reste normalement a 1 replica
+
+Les probes utilisent un timeout de 5 s et un startup probe de 300 s pour laisser
+le temps aux JVM de demarrer. Le readiness ne depend pas du health DB pour eviter
+les faux negatifs pendant les pics de charge.
+
+#### 4. Acceder a l'application
+
+```powershell
+kubectl -n stockflow port-forward svc/stockflow 8080:80
+```
+
+Ouvrir http://localhost:8080 et se connecter avec `admin` / `admin`, puis changer
+le mot de passe. Verification de la sante :
+
+```powershell
+curl.exe -s http://localhost:8080/actuator/health
+```
+
+La reponse attendue contient `{"status":"UP",...}`.
+
+#### 5. Visualiser le scaling dans le dashboard
+
+Le dashboard Kubernetes de minikube permet de suivre les pods, les replicas et
+le CPU/RAM en direct via metrics-server.
+
+```powershell
+minikube addons enable dashboard
+minikube dashboard
+```
+
+Si le navigateur ne s'ouvre pas, utiliser un port-forward :
+
+```powershell
+kubectl -n kubernetes-dashboard port-forward svc/kubernetes-dashboard 9090:80
+```
+
+Ouvrir http://localhost:9090 puis cliquer sur `Skip`.
+
+Dans le dashboard :
+
+- choisir le namespace `stockflow`
+- `Workloads > Deployments > stockflow` : replicas et etat des pods
+- `Workloads > Horizontal Pod Autoscalers` : cible CPU et replicas actuels
+- `Pods` : CPU et memoire par pod
+
+Le dashboard affiche l'etat instantane, pas l'historique. Pour des graphes
+temporels CPU/HPA, utiliser Prometheus + Grafana.
+
+#### 6. Tester le HPA
+
+Le HPA fait varier l'application de 1 a 3 replicas selon le CPU (cible 60 %).
+Utiliser trois terminaux :
+
+```powershell
+# Terminal 1 : observer le HPA
+kubectl -n stockflow get hpa stockflow -w
+```
+
+```powershell
+# Terminal 2 : exposer le service en local
+kubectl -n stockflow port-forward svc/stockflow 8080:80
+```
+
+```powershell
+# Terminal 3 : lancer la charge
+powershell -ExecutionPolicy Bypass -File scripts/load-test.ps1 -DurationSeconds 300 -Concurrency 20
+```
+
+Sous Linux/macOS :
+
+```bash
+./scripts/load-test.sh http://localhost:8080 300 20
+```
+
+Le script envoie des requetes sur `/`, `/produits` et `/login`. Garder le dashboard
+ouvert pendant le test permet de voir les replicas et le CPU evoluer en direct.
+La montee en charge est aussi visible avec `kubectl -n stockflow get hpa -w` et
+`kubectl -n stockflow top pods`.
+
+Resultat attendu avec 20 clients : le HPA monte progressivement (par exemple
+`1 -> 2 -> 3`), les pods restent `Ready`, puis le HPA redescend vers 1 apres la
+charge (stabilisation de 60 s). Verification :
+
+```powershell
+kubectl -n stockflow get hpa stockflow
+kubectl -n stockflow get pods
+```
+
+#### 7. Rebuild apres modification du code
+
+```powershell
+minikube image build -t stockflow:1.0.0 .
+kubectl apply -k kubernetes/
+kubectl -n stockflow rollout restart deploy/stockflow
+kubectl -n stockflow rollout status deploy/stockflow --timeout=420s
+kubectl -n stockflow get pods
+```
+
+#### 8. Nettoyage
+
+```powershell
+kubectl delete -k kubernetes/
+minikube delete
+```
+
+Remarque : `kubernetes/13-servicemonitor.yaml` n'est pas inclus dans
+`kustomization.yaml` car il necessite Prometheus Operator (`ServiceMonitor`).
 
 ---
 
