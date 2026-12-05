@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: stockflow
+  labels:
+    app.kubernetes.io/name: stockflow
