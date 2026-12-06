@@ -1,158 +1,141 @@
-# SAD-62 — Supervision Prometheus
+# S3-03 / SAD-62 — Supervision Prometheus (Anass)
 
-## Périmètre
+Branche : `feature/s3-03-prometheus`.
+Référence : `S3-03-anass-prometheus.md` transmis par l'équipe.
 
-Le socle SAD-59 fournit Actuator, le registre Micrometer, le tag
-`application="stockflow"` et les histogrammes HTTP. SAD-60 fournit les pods
-`app=stockflow`, le port nommé `http` (8080) et les annotations de scrape.
-Cette configuration les réutilise sans modifier les fonctions de l'application.
+## Démarrage
 
-Deux modes utilisent les **mêmes règles** : Compose pour la recette locale,
-Kubernetes pour Minikube. Prometheus est en version 3.7.3, conserve au plus
-7 jours / 512 Mo de séries et utilise un volume persistant.
-
-## Docker Compose
-
-Depuis la racine du dépôt (Docker démarré, ports de l'application disponibles) :
+StockFlow doit être démarrée sur http://localhost:8080 avec Actuator et Micrometer
+fournis par S3-00. Depuis la racine du dépôt :
 
 ```powershell
-docker compose -f compose.yaml -f compose.monitoring.yaml up -d --build
+docker compose -f devops/monitoring/compose.yaml up -d prometheus
+powershell -File scripts/check-prometheus.ps1
 ```
 
-- Application : http://localhost:8080
-- Prometheus : http://localhost:9091 (lié uniquement à 127.0.0.1)
-- Cibles : http://localhost:9091/targets
-- Règles et alertes : http://localhost:9091/alerts
+Prometheus : http://localhost:9090 ; cibles : `/targets` ; règles : `/rules` ;
+alertes : `/alerts` ; graphiques : `/graph`.
+La version 2.55.1, le chemin `/actuator/prometheus`, le job `stockflow`, le tag
+`application=stockflow` et l'intervalle de 15 s suivent le document fourni.
+La cible est `host.docker.internal:8080`, avec `extra_hosts: host-gateway` pour Linux.
+Le volume `prometheus_data` conserve les séries après un redémarrage.
 
-Le job `stockflow` collecte `app:8080/actuator/prometheus` toutes les 15 s.
-Les labels stables sont `job`, `instance`, `namespace`, `pod`, plus le tag
-Micrometer `application`. Envoyer quelques requêtes vers `/login` pour initialiser
-les séries HTTP ; une métrique HTTP absente avant tout trafic est normale.
+Le fichier Compose est partagé avec S3-04 et déclare également Grafana et renderer.
+**Démarrer seulement le service `prometheus` pour S3-03.** Les autres services et
+leurs provisionings appartiennent à Rugal. Les ports sont liés à `127.0.0.1`
+pour cette démonstration locale. Les identifiants et le jeton de rendu du modèle
+sont des valeurs de démonstration à remplacer avant tout usage partagé.
 
-Arrêt sans effacer les volumes :
+## Les cinq alertes
 
-```powershell
-docker compose -f compose.yaml -f compose.monitoring.yaml down
-```
+| Nom | Condition | Durée | Niveau |
+|---|---|---|---|
+| StockFlowDown | `up{job="stockflow"} == 0` | 1 min | critical |
+| HighErrorRate | 5xx / total > 5 % sur 5 min | 5 min | warning |
+| HighLatencyP95 | p95 > 0,5 s sur 5 min | 5 min | warning |
+| HighRequestRate | débit > 100 req/s sur 5 min | 5 min | info |
+| HighHeapUsage | heap utilisée / heap maximale > 85 % | 5 min | warning |
 
-## Kubernetes / Minikube
+Les noms, expressions, seuils, durées et annotations sont ceux du document.
+Les règles se trouvent dans `rules/stockflow-alerts.yml`. Une condition vraie
+passe `pending`, puis `firing` après la durée `for:`. Une condition redevenue
+fausse repasse inactive à l'évaluation suivante. Le taux sur 5 min peut demander
+plusieurs minutes pour revenir sous le seuil après une panne.
 
-Prérequis : application SAD-60 déployée (`kubectl apply -k kubernetes/`), namespace
-`stockflow`, stockage dynamique Minikube. Les ressources de supervision sont
-séparées pour laisser le déploiement de l'application fonctionner seul.
+Les notifications et dashboards sont dans S3-04 ; Prometheus affiche ici les
+alertes et leurs états. La configuration ne dépend ni de Minikube ni d'Operator.
 
-```powershell
-kubectl apply -k devops/monitoring/prometheus/
-kubectl -n stockflow rollout status deploy/stockflow-prometheus --timeout=180s
-kubectl -n stockflow port-forward svc/stockflow-prometheus 9091:9090
-```
-
-Prometheus utilise la découverte Kubernetes `role: pod` dans le seul namespace
-`stockflow`. Le Role autorise uniquement `get/list/watch` sur les pods, sans accès
-aux Secrets ni ClusterRole. Le filtrage conserve `app=stockflow`, le conteneur
-`stockflow`, le port `http`, l'annotation de scrape et les pods `Running`.
-Les pods non Ready mais Running restent observés pour détecter une panne.
-Chaque replica est collectée séparément, y compris lors du scaling/rolling update.
-On ne scrape pas le Service équilibré qui mélangerait les compteurs des replicas.
-
-Le Service `stockflow-prometheus:9090` est ClusterIP. Pour Grafana (SAD-63),
-utiliser `http://stockflow-prometheus.stockflow.svc.cluster.local:9090` depuis
-le cluster, ou `http://prometheus:9090` dans le réseau Docker Compose.
-
-**Choisir un mode de collecte.** Le ServiceMonitor `kubernetes/13-servicemonitor.yaml`
-préexistant est destiné à Prometheus Operator ; il n'est pas utilisé ici.
-Ne pas installer un deuxième scraper de ces mêmes pods avec les mêmes labels.
-Aucun Helm/Operator/CRD supplémentaire n'est requis par cette solution.
-
-La génération des ConfigMaps inclut un hash dans leur nom : après modification
-appliquer de nouveau le kustomize pour déclencher le rollout de Prometheus.
-La PVC reste identique. Pour supprimer seulement la supervision :
-`kubectl delete -k devops/monitoring/prometheus/` (cette commande supprime aussi
-la PVC de supervision ; ne pas l'utiliser pour une simple mise à jour).
-
-## PromQL pour vérifier et préparer Grafana
-
-Sélectionner Table pour les valeurs et Graph pour les séries temporelles.
-Les taux et p95 nécessitent du trafic et plusieurs collectes ; ils ne doivent
-pas être remplacés par zéro quand aucune observation n'est disponible.
+## PromQL (SC-03.1 à SC-03.5)
 
 ```promql
-# Santé par replica : 1 joignable, 0 collecte en échec
 up{job="stockflow"}
 
-# Nombre de replicas collectées / joignables
-count(up{job="stockflow"})
-sum(up{job="stockflow"})
+sum(rate(http_server_requests_seconds_count{job="stockflow"}[1m]))
 
-# Débit HTTP métier/connexion, hors probes Actuator (requêtes/s)
-stockflow:http_requests:rate5m
+histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="stockflow"}[5m])))
 
-# Pourcentage de 5xx
-100 * stockflow:http_error_ratio:rate5m
+sum(rate(http_server_requests_seconds_count{job="stockflow",status=~"5.."}[5m]))
 
-# Latence p95 agrégée entre replicas (secondes)
-stockflow:http_latency:p95_5m
-
-# Heap JVM par replica (pourcentage)
-100 * stockflow:jvm_heap:ratio
-
-# CPU du processus JVM par replica, de 0 à 1
-process_cpu_usage{job="stockflow"}
-
-# Taux de pauses GC (secondes de pause par seconde)
-sum by (instance, pod) (rate(jvm_gc_pause_seconds_sum{job="stockflow"}[5m]))
+sum(jvm_memory_used_bytes{job="stockflow",area="heap"}) / sum(jvm_memory_max_bytes{job="stockflow",area="heap"})
 ```
 
-Ces métriques CPU sont celles de la JVM ; elles ne remplacent pas metrics-server
-pour le HPA ni kube-state-metrics pour l'état désiré du Deployment/HPA.
+Envoyer des requêtes et attendre plusieurs scrapes. Avant la première réponse 5xx,
+la série d'erreurs peut être absente : cela ne signifie pas une panne de collecte.
+Pour afficher zéro dans un graphe sans changer l'alerte :
+`sum(rate(http_server_requests_seconds_count{job="stockflow",status=~"5.."}[5m])) or vector(0)`.
+Sans trafic observé, p95 peut être NaN : ne pas l'interpréter comme une latence nulle.
 
-## Alertes et seuils
+## Recette et incidents (SC-03.6 à SC-03.9)
 
-| Alerte | Condition | Durée | Niveau |
-|---|---|---|---|
-| StockFlowUnavailable | aucune cible découverte ou aucune cible joignable | 1 min | critical |
-| StockFlowPodDown | une cible découverte est injoignable | 2 min | warning |
-| StockFlowHighErrorRate | 5xx > 5 %, débit >= 1 req/s | 2 min | warning |
-| StockFlowHighLatency | p95 > 1 s, débit >= 1 req/s | 5 min | warning |
-| StockFlowHeapPressure | heap > 85 % par replica | 5 min | warning |
+Utiliser uniquement une application et une DB Docker **isolées de test**.
+Ne pas arrêter une base partagée. Le script ci-dessous demande un projet Compose
+explicite, des fichiers Compose explicites, des URLs locales et un opt-in incidents.
+Il restaure app/DB dans un `finally` si une étape échoue.
 
-Les fenêtres HTTP sont de 5 minutes, les évaluations toutes les 15 s.
-Le plancher de trafic évite d'alerter pour une seule erreur isolée.
-`pending` signifie que la condition est vraie mais que la durée n'est pas écoulée ;
-`firing` signifie que l'alerte est déclenchée ; elle redevient inactive lorsque
-la condition disparaît. Une cible supprimée par le HPA disparaît normalement ;
-`StockFlowUnavailable` couvre aussi l'absence complète de cibles.
+Un utilisateur gestionnaire de test doit déjà exister et pouvoir consulter
+`/produits`, sans changement de mot de passe en attente. Aucun mot de passe
+n'est stocké dans les fichiers de preuves.
 
-En cas d'indisponibilité : vérifier les targets, les pods, les logs de StockFlow,
-la base PostgreSQL et le chemin Actuator. En cas de 5xx/latence : corréler la
-charge et les logs. En cas de heap : vérifier les pauses GC et les limites JVM.
-Les alertes sont visibles dans Prometheus ; l'envoi de notifications et les
-tableaux de bord appartiennent à SAD-63 et ne sont pas configurés ici.
+```powershell
+$env:STOCKFLOW_TEST_EMAIL = "<compte de test>"
+$env:STOCKFLOW_TEST_PASSWORD = "<mot de passe de test>"
+python -u scripts/test-prometheus-incidents.py --run-incidents `
+  --project <projet-compose-isole> --compose-file compose.yaml `
+  --app-service app --db-service db --output docs/sprint3/S3-03/preuves
+```
 
-## Validation reproductible
+Le script joue le cycle application arrêtée → StockFlowDown firing → redémarrage
+et résolution. Il se reconnecte ensuite, maintient un trafic authentifié vers
+`/produits`, arrête la DB, attend HighErrorRate firing **sans raccourcir les 5 min**,
+puis redémarre la DB et attend le retour sous 5 %. Il sauvegarde également p95,
+débit et heap. La résolution peut prendre le temps de la fenêtre de 5 min.
+
+Une navigation anonyme vers `/produits` produit une redirection vers `/login`,
+pas une requête DB. C'est pourquoi ce scénario utilise une vraie session et
+vérifie l'accès à `/produits` avant de simuler la panne.
+
+Pour la latence et le trafic, observer les valeurs sous charge : HighLatencyP95
+ne se déclenche que si p95 dépasse 500 ms pendant 5 min ; HighRequestRate demande
+plus de 100 req/s pendant 5 min. Si ces valeurs ne sont pas atteintes, documenter
+les mesures réelles. Les tests synthétiques couvrent ces seuils séparément.
+
+## Validation des règles (SC-03.10)
 
 ```powershell
 powershell -File scripts/check-prometheus.ps1
 ```
 
-Le script contrôle les deux configurations avec promtool, les règles et les
-scénarios synthétiques, puis rend les manifestes avec `kubectl kustomize` si
-kubectl est disponible. Il ne modifie aucun cluster.
+Le script utilise `/bin/promtool` comme entrypoint de l'image officielle 2.55.1 :
+configuration valide, **SUCCESS: 5 rules found**, puis tests unitaires. Les neuf
+groupes de scénarios couvrent déclenchement, durées, résolution et valeurs aux
+seuils exacts. Les requêtes de taux nécessitent aussi le remplissage de leur fenêtre.
 
-Les tests couvrent : panne et rétablissement, délai avant alerte, absence de cible,
-un pod en panne pendant qu'un autre répond, 5xx soutenues, trafic faible,
-exclusion des probes, pression heap et p95 élevé.
+## Rechargement et persistance (SC-03.11)
 
-Recette manuelle, uniquement dans un environnement local de test :
+```powershell
+curl.exe -X POST http://localhost:9090/-/reload
+docker compose -f devops/monitoring/compose.yaml restart prometheus
+```
 
-1. Vérifier que `up{job="stockflow"}` vaut 1 et que les règles sont chargées.
-2. Ouvrir `/login` plusieurs fois, vérifier le débit et les buckets HTTP.
-3. Arrêter le conteneur **de test** de l'application ; après le prochain scrape,
-   `up` passe à 0, puis l'alerte globale devient firing après 1 min.
-4. Redémarrer ce même conteneur ; attendre le démarrage puis un scrape réussi,
-   `up` revient à 1 et les alertes se résolvent.
-5. Sur Minikube, faire le test HPA SAD-60 et comparer le nombre de cibles au nombre
-   de pods Running exposant le port http. Vérifier l'absence de doublons.
+Attendre `/-/ready`, vérifier les cibles puis réexécuter une requête historique
+avec son horodatage antérieur au redémarrage. La vérification automatique sauvegarde les réponses avant et après :
 
-Sources : [configuration Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/),
-[tests de règles](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/).
+```powershell
+python scripts/check-prometheus-persistence.py --project <projet-monitoring> `
+  --compose-file devops/monitoring/compose.yaml --output docs/sprint3/S3-03/preuves
+```
+
+Ne pas utiliser `down -v` : cela
+supprimerait le volume et les preuves de persistance.
+
+## Preuves et bilan
+
+[Résultats et écarts documentés](VALIDATION.md).
+Les preuves brutes sont déposées dans `docs/sprint3/S3-03/preuves/` (ignoré par Git
+selon la convention du dépôt) et livrées séparément dans le dossier outputs de la
+session. Le bilan décrit SC-03.1 à SC-03.11 et distingue les observations réelles
+des tests synthétiques.
+
+Sur ce poste, Apache occupe 8080. La configuration versionnée garde la cible
+8080 du document ; la recette isolée utilise un override local non versionné
+vers `host.docker.internal:8098`. Aucun arrêt d'Apache n'est nécessaire.

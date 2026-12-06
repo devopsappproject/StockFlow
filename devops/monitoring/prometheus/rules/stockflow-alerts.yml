@@ -1,0 +1,47 @@
+groups:
+  - name: stockflow
+    rules:
+      - alert: StockFlowDown
+        expr: up{job="stockflow"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "StockFlow est injoignable"
+          description: "La cible {{ $labels.instance }} ne repond plus depuis 1 minute."
+
+      - alert: HighErrorRate
+        expr: sum(rate(http_server_requests_seconds_count{job="stockflow",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="stockflow"}[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Taux d'erreur HTTP 5xx > 5%"
+          description: "Taux actuel : {{ $value | humanizePercentage }}."
+
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="stockflow"}[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latence P95 > 500 ms"
+          description: "P95 actuel : {{ $value }} s."
+
+      - alert: HighRequestRate
+        expr: sum(rate(http_server_requests_seconds_count{job="stockflow"}[5m])) > 100
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "Trafic eleve (> 100 req/s)"
+          description: "Debit actuel : {{ $value }} req/s."
+
+      - alert: HighHeapUsage
+        expr: sum(jvm_memory_used_bytes{job="stockflow",area="heap"}) / sum(jvm_memory_max_bytes{job="stockflow",area="heap"}) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memoire heap JVM > 85%"
+          description: "Utilisation heap : {{ $value | humanizePercentage }}."

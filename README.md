@@ -380,11 +380,12 @@ Aucun mot de passe n'est ecrit dans le code, le `Dockerfile` ou le depot Git.
 
 ## Supervision Prometheus (SAD-62)
 
-Configuration Compose et Kubernetes, requêtes PromQL, alertes et tests :
+Configuration partagée avec Grafana, requêtes PromQL, cinq alertes et recette :
 [guide Prometheus](devops/monitoring/prometheus/README.md).
 
 ```powershell
-docker compose -f compose.yaml -f compose.monitoring.yaml up -d --build
-# Prometheus : http://localhost:9091
+# StockFlow doit déjà être démarrée sur localhost:8080.
+docker compose -f devops/monitoring/compose.yaml up -d prometheus
+# Prometheus : http://localhost:9090
 powershell -File scripts/check-prometheus.ps1
 ```
