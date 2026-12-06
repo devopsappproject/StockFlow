@@ -377,3 +377,14 @@ Aucun mot de passe n'est ecrit dans le code, le `Dockerfile` ou le depot Git.
 - **TECH-01** : remplacer `spring.jpa.hibernate.ddl-auto=update` par des
   migrations versionnees (Flyway ou Liquibase) avant la mise en production.
 - **TECH-05** : pipeline CI/CD et manifestes Kubernetes.
+
+## Supervision Prometheus (SAD-62)
+
+Configuration Compose et Kubernetes, requêtes PromQL, alertes et tests :
+[guide Prometheus](devops/monitoring/prometheus/README.md).
+
+```powershell
+docker compose -f compose.yaml -f compose.monitoring.yaml up -d --build
+# Prometheus : http://localhost:9091
+powershell -File scripts/check-prometheus.ps1
+```
