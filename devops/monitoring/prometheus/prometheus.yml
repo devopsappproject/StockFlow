@@ -1,0 +1,37 @@
+# Configuration Prometheus de la pile locale (SAD-63 / S3-04).
+#
+# Volontairement minimale : elle sert a alimenter les tableaux de bord
+# Grafana en developpement. La supervision complete, avec ses propres
+# regles d'alerte, releve de SAD-62 ; le dossier rules/ est deja prevu
+# pour les accueillir et la directive rule_files les chargera telles quelles.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environnement: local
+    application: stockflow
+
+# Les regles de SAD-62 seront prises en compte des qu'un fichier existe.
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  # Prometheus se surveille lui-meme : utile pour distinguer "l'application
+  # est tombee" de "la supervision est tombee".
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # L'application Spring Boot, via Actuator et Micrometer.
+  #
+  # La cible passe par host.docker.internal et non par le nom de service
+  # "app" : elle reste ainsi valable que l'application tourne en conteneur
+  # (port 8080 publie) ou directement en Maven sur la machine, ce qui est
+  # le cas courant en developpement. Une seule configuration pour les deux.
+  - job_name: stockflow
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+        labels:
+          service: stockflow

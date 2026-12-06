@@ -1,0 +1,22 @@
+# Fournisseur de tableaux de bord (SAD-63 / S3-04).
+#
+# Indique a Grafana de charger tout fichier JSON depose dans
+# /var/lib/grafana/dashboards, monte depuis devops/monitoring/grafana/dashboards.
+# Ajouter un tableau de bord revient donc a ajouter un fichier au depot.
+
+apiVersion: 1
+
+providers:
+  - name: StockFlow
+    orgId: 1
+    folder: StockFlow
+    type: file
+    # Un tableau de bord provisionne ne doit pas etre modifiable a la main :
+    # une retouche dans l'interface serait ecrasee au redemarrage et donnerait
+    # l'illusion d'un travail perdu. On le verrouille, la source est le fichier.
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false
