@@ -34,5 +34,72 @@ services:
     ports:
       - "8080:8080"
 
+  # ---------- Supervision (SAD-63 / S3-04) ----------
+  #
+  # Prometheus et Grafana sont dans le profil "monitoring" : ils ne demarrent
+  # qu'avec --profile monitoring. "docker compose up -d" reste donc identique
+  # pour qui veut seulement developper, sans payer deux conteneurs de plus.
+  #
+  #   docker compose --profile monitoring up -d
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: stockflow-prometheus
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./devops/monitoring/prometheus:/etc/prometheus:ro
+      - stockflow-prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    # L'application est visee par host.docker.internal : la cible reste la
+    # meme qu'elle tourne en conteneur (port publie) ou en Maven sur l'hote.
+    # host-gateway rend le nom resolvable aussi hors de Docker Desktop.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: stockflow-grafana
+    profiles: ["monitoring"]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      # Pile de demonstration locale : on epargne l'ecran de changement de
+      # mot de passe et la telemetrie sortante.
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      # Tout est provisionne par fichier : la source de donnees, le
+      # fournisseur de tableaux de bord, les tableaux eux-memes et les
+      # regles d'alerte. Aucun clic n'est necessaire au premier demarrage,
+      # et tout est versionne dans le depot.
+      - ./devops/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./devops/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - stockflow-grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
 volumes:
   stockflow-db-data:
+  stockflow-prometheus-data:
+  stockflow-grafana-data:

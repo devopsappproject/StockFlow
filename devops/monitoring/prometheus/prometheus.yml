@@ -1,18 +1,24 @@
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
+  external_labels:
+    environnement: local
+    application: stockflow
 
 rule_files:
   - /etc/prometheus/rules/*.yml
 
 scrape_configs:
+  # Prometheus se surveille lui-même.
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
 
+  # Application Spring Boot via Actuator et Micrometer.
   - job_name: stockflow
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["host.docker.internal:8080"]
         labels:
           application: stockflow
+          service: stockflow

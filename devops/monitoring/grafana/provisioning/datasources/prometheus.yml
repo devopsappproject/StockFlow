@@ -1,0 +1,27 @@
+# Source de donnees Prometheus (SAD-63 / S3-04).
+#
+# Provisionnee par fichier : au premier demarrage, Grafana la cree seul.
+# Personne n'a a la saisir dans l'interface, et elle est versionnee avec
+# le reste du depot.
+#
+# L'uid est fixe a "prometheus" volontairement : les tableaux de bord y
+# font reference. Sans uid fixe, Grafana en genere un aleatoire et les
+# panneaux importes pointent dans le vide.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    # Nom de service du reseau Compose, pas localhost : Grafana interroge
+    # Prometheus depuis son propre conteneur.
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      # Doit rester coherent avec scrape_interval de prometheus.yml, sinon
+      # les fonctions de taux calculent sur une fenetre trop courte.
+      timeInterval: 15s
+      httpMethod: POST

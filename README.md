@@ -367,10 +367,115 @@ Aucun mot de passe n'est ecrit dans le code, le `Dockerfile` ou le depot Git.
 | `SPRING_DATASOURCE_PASSWORD` | `stockflow` | mot de passe de la base |
 | `STOCKFLOW_ADMIN_EMAIL` | `admin` | identifiant du compte initial |
 | `STOCKFLOW_ADMIN_PASSWORD` | `admin` | mot de passe provisoire initial |
+| `PROMETHEUS_PORT` | `9090` | port publie de Prometheus |
+| `GRAFANA_PORT` | `3000` | port publie de Grafana |
+| `GRAFANA_USER` | `admin` | identifiant Grafana |
+| `GRAFANA_PASSWORD` | `admin` | mot de passe Grafana |
 
 ---
 
-## 7. Suite du projet
+## 7. Supervision locale : Prometheus et Grafana
+
+L'application expose ses metriques sur `/actuator/prometheus` (Actuator +
+Micrometer, mis en place en S3-00). Prometheus les collecte, Grafana les
+affiche.
+
+### Demarrer la pile
+
+```powershell
+docker compose --profile monitoring up -d
+```
+
+| Service | URL | Identifiants |
+|---|---|---|
+| Application | http://localhost:8080 | `admin` / voir `.env` |
+| Prometheus | http://localhost:9090 | aucun |
+| Grafana | http://localhost:3000 | `admin` / `admin` |
+
+Prometheus et Grafana sont dans le **profil `monitoring`** : un
+`docker compose up -d` ordinaire ne les demarre pas. Personne n'est oblige
+de faire tourner la supervision pour developper.
+
+La cible de collecte est `host.docker.internal:8080`, et non le nom de
+service `app`. Elle reste donc valable que l'application tourne en
+conteneur ou directement en Maven sur la machine : une seule configuration
+pour les deux facons de travailler.
+
+### Tout est provisionne par fichier
+
+Au premier demarrage, Grafana cree seul sa source de donnees, son tableau
+de bord et ses regles d'alerte. Aucun clic n'est necessaire, et tout est
+versionne :
+
+```
+devops/monitoring/
+  prometheus/prometheus.yml                        collecte
+  grafana/provisioning/datasources/prometheus.yml  source de donnees
+  grafana/provisioning/dashboards/stockflow.yml    chargeur de tableaux
+  grafana/provisioning/alerting/stockflow-alertes.yml  regles d'alerte
+  grafana/dashboards/stockflow-application.json    le tableau de bord
+```
+
+Le tableau de bord est verrouille en lecture dans l'interface
+(`allowUiUpdates: false`). Une retouche a la main serait ecrasee au
+redemarrage : la source est le fichier JSON, pas l'interface.
+
+### Le tableau de bord
+
+Disponibilite, temps de fonctionnement, debit, taux d'erreurs 5xx et
+latence p95 en bandeau ; puis le trafic par code de reponse, les
+percentiles de latence, la memoire JVM, le processeur, le pool de
+connexions HikariCP et les points d'entree les plus sollicites.
+
+Les percentiles s'appuient sur les histogrammes actives en S3-00. Une
+moyenne basse peut cacher une minorite de requetes tres lentes, et c'est
+celle-la que l'utilisateur remarque : d'ou p50, p95 et p99 plutot qu'une
+moyenne.
+
+### Les alertes
+
+| Alerte | Seuil | Delai |
+|---|---|---|
+| Application injoignable | `up < 1` | 2 min |
+| Taux d'erreurs serveur anormal | > 5 % de 5xx | 5 min |
+| Latence p95 degradee | > 2 s | 5 min |
+| Memoire JVM proche de la limite | > 90 % du tas | 10 min |
+
+Les etats se consultent dans Grafana, menu **Alerting > Alert rules**.
+
+Pour verifier que l'alerting fonctionne, arreter l'application et observer
+`Application injoignable` passer de `inactive` a `pending` puis `firing`
+(compter environ trois minutes), puis se resoudre au redemarrage.
+
+### Reporter les tableaux de bord dans Kubernetes
+
+Les memes fichiers JSON sont reutilisables tels quels avec
+kube-prometheus-stack : il suffit de les publier en ConfigMap portant le
+label `grafana_dashboard: "1"`, que le sidecar de Grafana ramasse
+automatiquement.
+
+```powershell
+kubectl -n monitoring create configmap stockflow-dashboards `
+  --from-file=devops/monitoring/grafana/dashboards/ `
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n monitoring label configmap stockflow-dashboards grafana_dashboard=1 --overwrite
+```
+
+La collecte, elle, passe alors par `kubernetes/13-servicemonitor.yaml`
+plutot que par `prometheus.yml`.
+
+### Arreter
+
+```powershell
+docker compose --profile monitoring stop
+```
+
+Ne pas utiliser `docker compose down -v` : le `-v` supprime les volumes,
+donc les donnees de l'application **et** l'historique de Prometheus.
+
+---
+
+## 8. Suite du projet
 
 - **Sprint 2** : produits, fournisseurs, mouvements de stock (US-06 a US-17).
 - **Sprint 3** : commandes, alertes, tableau de bord metier (US-18 a US-29).
