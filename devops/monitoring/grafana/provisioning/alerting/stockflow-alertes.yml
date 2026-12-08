@@ -1,0 +1,209 @@
+# Regles d'alerte Grafana (SAD-63 / S3-04).
+#
+# Provisionnees par fichier, comme la source de donnees et les tableaux de
+# bord : elles sont versionnees, relisibles en revue, et identiques chez
+# tout le monde. Une regle creee a la main dans l'interface n'existerait
+# que sur une machine.
+#
+# Ces regles sont evaluees par Grafana. Les regles evaluees par Prometheus
+# lui-meme (devops/monitoring/prometheus/rules/) relevent de SAD-62 : les
+# deux mecanismes coexistent sans se gener.
+#
+# Chaque regle suit la meme structure : une requete PromQL (A), une
+# reduction a une valeur unique (B), puis un seuil (C). C'est la forme
+# qu'attend l'alerting unifie de Grafana.
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: StockFlow
+    folder: StockFlow
+    # Les regles sont evaluees toutes les minutes : inutile d'etre plus
+    # fin que le pas de collecte de Prometheus (15 s) multiplie par les
+    # fenetres de calcul utilisees ci-dessous.
+    interval: 1m
+    rules:
+
+      # ---------- Application injoignable ----------
+      - uid: stockflow-application-injoignable
+        title: Application injoignable
+        condition: C
+        for: 2m
+        labels:
+          severite: critique
+          service: stockflow
+        annotations:
+          summary: "L'application StockFlow ne repond plus a Prometheus depuis 2 minutes."
+          description: >-
+            La cible /actuator/prometheus est injoignable. Verifier que
+            l'application tourne (docker compose ps, ou le terminal Maven),
+            que le port 8080 est bien publie, et que la regle de securite
+            laisse passer /actuator/prometheus.
+        # Sans cible connue, "up" ne renvoie aucune serie plutot que zero :
+        # on traite donc l'absence de donnees comme une alerte, sinon une
+        # application jamais demarree passerait inapercue.
+        noDataState: Alerting
+        execErrState: Alerting
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: up{job="stockflow"}
+              instant: true
+          - refId: B
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+
+      # ---------- Taux d'erreurs serveur ----------
+      - uid: stockflow-erreurs-serveur
+        title: Taux d'erreurs serveur anormal
+        condition: C
+        for: 5m
+        labels:
+          severite: majeure
+          service: stockflow
+        annotations:
+          summary: "Plus de 5 % des reponses sont des erreurs 5xx depuis 5 minutes."
+          description: >-
+            Ouvrir le tableau de bord StockFlow - Application, panneau
+            "Requetes par seconde, par code de reponse" pour identifier le
+            code, puis "Points d'entree les plus sollicites" pour savoir
+            quelle URI echoue. Les journaux de l'application donneront
+            l'exception.
+        # Pas de trafic n'est pas une anomalie : on ne declenche pas.
+        noDataState: OK
+        execErrState: Alerting
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: >-
+                100 * (sum(rate(http_server_requests_seconds_count{job="stockflow", outcome="SERVER_ERROR"}[5m])) or vector(0))
+                / clamp_min(sum(rate(http_server_requests_seconds_count{job="stockflow"}[5m])), 0.0001)
+              instant: true
+          - refId: B
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+
+      # ---------- Latence degradee ----------
+      - uid: stockflow-latence-p95
+        title: Latence p95 degradee
+        condition: C
+        for: 5m
+        labels:
+          severite: mineure
+          service: stockflow
+        annotations:
+          summary: "Le p95 des requetes depasse 2 secondes depuis 5 minutes."
+          description: >-
+            Une requete sur vingt met plus de deux secondes. Regarder le
+            panneau "Latence des requetes" : si le p50 suit, la charge est
+            generale ; s'il reste bas, le probleme vient d'un point d'entree
+            particulier. Verifier aussi le pool de connexions, des connexions
+            en attente font monter la latence sans charger le processeur.
+        noDataState: OK
+        execErrState: Alerting
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: >-
+                histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="stockflow"}[5m])))
+              instant: true
+          - refId: B
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+
+      # ---------- Memoire JVM ----------
+      - uid: stockflow-memoire-jvm
+        title: Memoire JVM proche de la limite
+        condition: C
+        for: 10m
+        labels:
+          severite: majeure
+          service: stockflow
+        annotations:
+          summary: "Le tas JVM depasse 90 % de sa taille maximale depuis 10 minutes."
+          description: >-
+            Le ramasse-miettes n'arrive plus a liberer de place. Le conteneur
+            est plafonne a 256 Mo de tas (voir le Dockerfile). Regarder si le
+            plancher du panneau "Memoire JVM (tas)" monte sans redescendre :
+            c'est la signature d'une fuite, et non d'une charge passagere.
+        noDataState: OK
+        execErrState: Alerting
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: >-
+                100 * sum(jvm_memory_used_bytes{job="stockflow", area="heap"})
+                / clamp_min(sum(jvm_memory_max_bytes{job="stockflow", area="heap"}), 1)
+              instant: true
+          - refId: B
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [90] }
