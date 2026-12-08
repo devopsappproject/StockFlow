@@ -1,0 +1,155 @@
+rule_files:
+- ../rules/stockflow-alerts.yml
+evaluation_interval: 1m
+tests:
+- name: indisponibilite puis resolution
+  interval: 1m
+  input_series:
+  - series: up{job="stockflow",instance="host.docker.internal:8080",application="stockflow"}
+    values: 0+0x3 1+0x15
+  alert_rule_test:
+  - eval_time: 0m
+    alertname: StockFlowDown
+    exp_alerts: []
+  - eval_time: 1m
+    alertname: StockFlowDown
+    exp_alerts:
+    - exp_labels:
+        job: stockflow
+        instance: host.docker.internal:8080
+        application: stockflow
+        severity: critical
+      exp_annotations:
+        summary: StockFlow est injoignable
+        description: La cible host.docker.internal:8080 ne repond plus depuis 1 minute.
+  - eval_time: 5m
+    alertname: StockFlowDown
+    exp_alerts: []
+- name: erreurs au dessus du seuil puis retour sain
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{job="stockflow",status="200",uri="/produits"}
+    values: 0+54x8 432+60x12
+  - series: http_server_requests_seconds_count{job="stockflow",status="500",uri="/produits"}
+    values: 0+6x8 48+0x12
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: HighErrorRate
+    exp_alerts: []
+  - eval_time: 8m
+    alertname: HighErrorRate
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Taux d'erreur HTTP 5xx > 5%
+        description: 'Taux actuel : 10%.'
+  - eval_time: 16m
+    alertname: HighErrorRate
+    exp_alerts: []
+- name: erreurs au seuil exact sans alerte
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{job="stockflow",status="200",uri="/produits"}
+    values: 0+57x20
+  - series: http_server_requests_seconds_count{job="stockflow",status="500",uri="/produits"}
+    values: 0+3x20
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: HighErrorRate
+    exp_alerts: []
+- name: latence elevee soutenue
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_bucket{job="stockflow",le="1"}
+    values: 0+60x20
+  - series: http_server_requests_seconds_bucket{job="stockflow",le="+Inf"}
+    values: 0+60x20
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: HighLatencyP95
+    exp_alerts: []
+  - eval_time: 8m
+    alertname: HighLatencyP95
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Latence P95 > 500 ms
+        description: 'P95 actuel : 0.95 s.'
+- name: latence saine
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_bucket{job="stockflow",le="0.1"}
+    values: 0+60x20
+  - series: http_server_requests_seconds_bucket{job="stockflow",le="+Inf"}
+    values: 0+60x20
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: HighLatencyP95
+    exp_alerts: []
+- name: trafic eleve soutenu
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{job="stockflow",status="200",uri="/produits"}
+    values: 0+6060x20
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: HighRequestRate
+    exp_alerts: []
+  - eval_time: 11m
+    alertname: HighRequestRate
+    exp_alerts:
+    - exp_labels:
+        severity: info
+      exp_annotations:
+        summary: Trafic eleve (> 100 req/s)
+        description: 'Debit actuel : 101 req/s.'
+  promql_expr_test:
+  - expr: sum(rate(http_server_requests_seconds_count{job="stockflow"}[5m]))
+    eval_time: 8m
+    exp_samples:
+    - labels: '{}'
+      value: 101
+- name: trafic au seuil exact
+  interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{job="stockflow",status="200",uri="/produits"}
+    values: 0+6000x20
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: HighRequestRate
+    exp_alerts: []
+- name: pression heap puis resolution
+  interval: 1m
+  input_series:
+  - series: jvm_memory_used_bytes{job="stockflow",area="heap"}
+    values: 90+0x7 50+0x12
+  - series: jvm_memory_max_bytes{job="stockflow",area="heap"}
+    values: 100+0x20
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: HighHeapUsage
+    exp_alerts: []
+  - eval_time: 5m
+    alertname: HighHeapUsage
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Memoire heap JVM > 85%
+        description: 'Utilisation heap : 90%.'
+  - eval_time: 10m
+    alertname: HighHeapUsage
+    exp_alerts: []
+- name: heap au seuil exact
+  interval: 1m
+  input_series:
+  - series: jvm_memory_used_bytes{job="stockflow",area="heap"}
+    values: 85+0x20
+  - series: jvm_memory_max_bytes{job="stockflow",area="heap"}
+    values: 100+0x20
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: HighHeapUsage
+    exp_alerts: []

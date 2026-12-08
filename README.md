@@ -482,3 +482,15 @@ donc les donnees de l'application **et** l'historique de Prometheus.
 - **TECH-01** : remplacer `spring.jpa.hibernate.ddl-auto=update` par des
   migrations versionnees (Flyway ou Liquibase) avant la mise en production.
 - **TECH-05** : pipeline CI/CD et manifestes Kubernetes.
+
+## Supervision Prometheus (SAD-62)
+
+Configuration partagée avec Grafana, requêtes PromQL, cinq alertes et recette :
+[guide Prometheus](devops/monitoring/prometheus/README.md).
+
+```powershell
+# StockFlow doit déjà être démarrée sur localhost:8080.
+docker compose -f devops/monitoring/compose.yaml up -d prometheus
+# Prometheus : http://localhost:9090
+powershell -File scripts/check-prometheus.ps1
+```
